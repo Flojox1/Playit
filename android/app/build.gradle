@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.flojox.ykstakip'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.flojox.ykstakip'
+        minSdk 26
+        targetSdk 36
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '0.1'
+    }
+    // Test anahtarı. Release öncesinde gizli bir anahtarla değiştirilecek.
+    signingConfigs { debug { storeFile file('../test.keystore'); storePassword 'android'; keyAlias 'test'; keyPassword 'android' } }
+}

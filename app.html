@@ -132,12 +132,12 @@ const days=DAYS(S.start,S.end);if(editing)return builder(days);const all=S.tasks
 const names=[...new Set(all.map(t=>t.s))];if(!names.includes(branch))branch='';
 return `<h1><span>Çalışma planı</span></h1>${nextCard()}<div class="row"><div class="grow">${fmt(S.start)} – ${fmt(S.end)}</div>${btn('pick','Tarihleri değiştir')}</div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
 <div class="row">${[['all','Görevler',all.length],['left','Kalanlar',all.length-done],['done','Tamamlanan',done]].map(([k,l,c])=>btn('filter',l+' ('+c+')',k,filter===k?'sel':'')).join('')}<select data-c="branch" aria-label="Branş" class="grow"><option value="">Tüm dersler</option>${opts(names,branch)}</select></div>
-${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini buraya kopyala')}`},
+${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini buraya kopyala')}${btn('wipe',confirmId==='wipe'?'Tüm görevleriyle silinecek, onaylamak için tekrar dokun':'Programı tamamen sil','',confirmId==='wipe'?'p':'')}`},
 konu(){const sb=subjects(),lab=['Başlamadım','Çalışıyorum','Bitti'];
 return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
 sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m));
-return `<h1><span>Sayaç</span></h1><div class="card" style="text-align:center"><div class="big" id="clock" style="font-size:56px">00:00</div><div class="mut">${T?esc(T.s)+(T.len?' · '+T.len+' dk pomodoro':' · kronometre')+(T.from?'':' · duraklatıldı'):'Ders seç, süreyi başlat'}</div>
-${T?`<div class="row" style="justify-content:center">${btn('pause',T.from?'Duraklat':'Devam et')}${btn('stop','Bitir ve kaydet','','p')}${btn('cancel','Vazgeç')}</div>`:`<form data-f="timer" class="row"><select name="s" class="grow" aria-label="Ders">${opts(Object.keys(subjects()),draft)}</select><select name="len" aria-label="Mod"><option value="25">25 dk</option><option value="40">40 dk</option><option value="50">50 dk</option><option value="0">Kronometre</option></select><button class="p">Başlat</button></form>`}</div>
+return `<h1><span>Sayaç</span></h1><div class="card" style="text-align:center"><div class="big" id="clock" style="font-size:56px">00:00</div><div class="mut">${T?(T.from?'Çalışıyor':'Duraklatıldı'):'Başlat, süre sıfırdan saysın'}</div>
+<div class="row" style="justify-content:center">${T?btn('pause',T.from?'Duraklat':'Devam et')+btn('stop','Bitir ve kaydet','','p')+btn('cancel','Vazgeç'):btn('start','Başlat','','p')}</div></div>
 <h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
 deneme(){const kind=V.kind||'TYT',parts=EXAMS[kind];
 const list=[...S.exams].sort((a,b)=>String(b.d).localeCompare(a.d));
@@ -156,24 +156,18 @@ V.open=new Set();
 // tarayıcıdan bu sitenin verilerini kendiliğinden silmemesini iste
 let kept=false;
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).then(p=>{kept=p;if(tab==='diger'){const el=document.querySelector('#kept');if(el)el.textContent=keptText()}},()=>{});
-const keptText=()=>kept?'Kalıcı depolama açık: telefon yer açmak için verilerini kendiliğinden silmez.':'Kalıcı depolama henüz açık değil. Uygulamayı ana ekrana kurup oradan aç.';
+const keptText=()=>window.Android?'Veriler uygulamanın içinde durur. Uygulamayı silmedikçe ya da verilerini temizlemedikçe kalır.':kept?'Kalıcı depolama açık: telefon yer açmak için verilerini kendiliğinden silmez.':'Kalıcı depolama henüz açık değil. Uygulamayı ana ekrana kurup oradan aç.';
 const TABS=[['bugun','Bugün'],['program','Program'],['konu','Konular'],['sayac','Sayaç'],['deneme','Deneme'],['diger','Diğer']];
 const $=s=>document.querySelector(s);
 function render(){theme();$('#app').innerHTML=(saveOk?'':'<div class="card" style="color:var(--bad)">Kayıt yapılamıyor. Gizli sekmede olabilirsin.</div>')+(msg?`<div class="card" role="status">${esc(msg)}</div>`:'')+V[tab]();$('#nav').innerHTML='<div id="brand">YKS Takip</div>'+TABS.map(([k,l])=>`<button type="button" data-tab="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');tick()}
 const elapsed=()=>{const T=S.timer;return T?T.acc+(T.from?Date.now()-T.from:0):0};
-function finish(){const T=S.timer,m=Math.round(Math.min(elapsed(),T.len?T.len*6e4:Infinity)/6e4);if(m)S.logs.push({id:uid(),d:today(),s:T.s,m});S.timer=null;msg=m?m+' dakika kaydedildi.':'1 dakikadan kısa, kaydedilmedi.';save();render()}
-const clockText=()=>{const T=S.timer;let s=Math.floor(elapsed()/1000);if(T&&T.len)s=Math.max(0,T.len*60-s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-let swReg=null,lastNote='';
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(r=>swReg=r,()=>{});
-const canNote=()=>swReg&&'Notification' in window&&Notification.permission==='granted';
-function note(title,body,loud){if(canNote())swReg.showNotification(title,{body,tag:'sayac',silent:!loud,renotify:!!loud,requireInteraction:true,icon:'icon-192.png'}).catch(()=>{})}
-function syncNote(){const T=S.timer;if(!canNote())return;
-if(!T){if(lastNote&&lastNote!=='end')swReg.getNotifications({tag:'sayac'}).then(a=>a.forEach(x=>x.close()));if(lastNote!=='end')lastNote='';return}
-const end=T.from&&T.len?new Date(T.from+T.len*6e4-T.acc).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';
-const min=Math.floor(elapsed()/6e4),key=T.s+'|'+!!T.from+'|'+min;if(key===lastNote)return;lastNote=key;
-note(!T.from?'Sayaç duraklatıldı':T.len?Math.max(0,T.len-min)+' dk kaldı':min+' dk çalışıldı',T.s+(end?' · '+end+"'de biter":''))}
-function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · '+T.s:'YKS Takip';const h=T&&tab!=='sayac';if(!h){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+' · '+T.s+(T.from?'':' (duraklatıldı)')}
-function tick(){const T=S.timer,el=$('#clock');if(T&&T.len&&elapsed()>=T.len*6e4){lastNote='end';note('Süre doldu',T.s+' · '+T.len+' dk kaydedildi',true);finish();try{navigator.vibrate(400)}catch(e){}return}topBar();syncNote();if(el)el.textContent=clockText()}
+function finish(){const m=Math.round(elapsed()/6e4);if(m)S.logs.push({id:uid(),d:today(),s:'Çalışma',m});S.timer=null;msg=m?m+' dakika kaydedildi.':'1 dakikadan kısa, kaydedilmedi.'}
+const clockText=()=>{const s=Math.floor(elapsed()/1000),h=Math.floor(s/3600),p=x=>String(x).padStart(2,'0');return (h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60)};
+// Android uygulamasında bildirim çubuğundaki kronometre
+function native(){if(!window.Android)return;const T=S.timer;if(!T)Android.stop();else if(T.from)Android.run(elapsed());else Android.pause(elapsed())}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · YKS Takip':'YKS Takip';if(!T||tab==='sayac'){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+(T.from?'':' (duraklatıldı)')}
+function tick(){const el=$('#clock');topBar();if(el)el.textContent=clockText()}
 setInterval(tick,500);
 const act={
 ask:v=>confirmId=v,dTask:v=>S.tasks=S.tasks.filter(t=>t.id!==v),dLog:v=>S.logs=S.logs.filter(t=>t.id!==v),dExam:v=>S.exams=S.exams.filter(t=>t.id!==v),dWrong:v=>S.wrong=S.wrong.filter(t=>t.id!==v),
@@ -185,14 +179,16 @@ toggle:v=>{const t=S.tasks.find(x=>x.id===v);if(t)t.done=!t.done},goTimer:()=>ta
 st:v=>{const s=((S.status[v]||0)+1)%3;S.status[v]=s;if(s===2){S.doneAt[v]=today();S.reviewed[v]=0}else delete S.doneAt[v]},
 rev:v=>{S.reviewed[v]=n(S.reviewed[v])+1;S.doneAt[v]=today()},
 copy:()=>{let c=0;const days=DAYS(S.start,S.end);for(const d of days)for(const t of S.tasks.filter(x=>x.d===add(d,-7)))if(!S.tasks.some(x=>x.d===d&&x.s===t.s&&x.topic===t.topic&&x.type===t.type)){S.tasks.push({...t,id:uid(),d,done:false});c++}msg=c?c+' görev kopyalandı.':'Kopyalanacak görev yok.'},
-pause:()=>{const T=S.timer;if(T.from){T.acc=elapsed();T.from=0}else T.from=Date.now()},stop:()=>finish(),cancel:()=>S.timer=null};
+start:()=>{S.timer={from:Date.now(),acc:0};native()},
+pause:()=>{const T=S.timer;if(T.from){T.acc=elapsed();T.from=0}else T.from=Date.now();native()},stop:()=>{finish();native()},cancel:()=>{S.timer=null;native()},
+wipe:()=>{if(confirmId!=='wipe'){confirmId='wipe';return}S.tasks=S.tasks.filter(t=>t.d<S.start||t.d>S.end);S.start=S.end='';editing=picking=false;msg='Program silindi.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a],button[data-tab]');if(!b)return;
 if(b.dataset.tab){tab=b.dataset.tab;editing=false;msg=confirmId='';render();scrollTo(0,0);return}
 const a=b.dataset.a,v=b.dataset.v;
 if(a==='backup'){const s=JSON.stringify(S),t=$('#bk');t.value=s;const sel=()=>{t.select();b.textContent='Metni seçtim, kopyala'};try{navigator.clipboard.writeText(s).then(()=>b.textContent='Kopyalandı',sel)}catch(x){sel()}return}
 if(a==='restore'){const s=$('#bk').value;let o;try{o=JSON.parse(s);if(!Array.isArray(o.tasks))throw 0}catch(x){msg='Yedek metni geçersiz. Tamamını yapıştırdığından emin ol.';confirmId='';render();scrollTo(0,0);return}
-if(confirmId!=='restore'){confirmId='restore';b.textContent='Mevcut veriler silinecek, onayla';return}S=clean(o);confirmId='';msg='Yedek geri yüklendi.';save();render();scrollTo(0,0);return}
-msg='';if(a==='dur'){b.form.m.value=v;return}if(a==='allDays'){b.form.querySelectorAll('[name=on]').forEach(x=>x.checked=true);return}act[a](v);if(a!=='ask')confirmId='';save();render()});
+if(confirmId!=='restore'){confirmId='restore';b.textContent='Mevcut veriler silinecek, onayla';return}S=clean(o);confirmId='';msg='Yedek geri yüklendi.';save();native();render();scrollTo(0,0);return}
+msg='';if(a==='dur'){b.form.m.value=v;return}if(a==='allDays'){b.form.querySelectorAll('[name=on]').forEach(x=>x.checked=true);return}act[a](v);if(a!=='ask'&&a!=='wipe')confirmId='';save();render()});
 document.addEventListener('change',e=>{const el=e.target,c=el.dataset.c,v=el.dataset.v;if(!c)return;
 if(c==='draft'){draft=el.value;const l=$('#tl');l.innerHTML=subjects()[draft].map(t=>`<option value="${esc(t)}">`).join('');return}
 if(c==='branch'){branch=el.value;render();return}if(c==='wrong')S.wrong.find(t=>t.id===v).ok=el.checked;
@@ -204,11 +200,10 @@ if(k==='task'){let on=new FormData(f).getAll('on');if(!on.length)on=[sel];const 
 for(const x of on)S.tasks.push({id:uid(),d:x,s:d.s,topic:d.topic.trim(),type:d.type,q:n(d.q),m:n(d.m),book:d.book.trim(),pages,done:false});msg=on.length>1?on.length+' güne eklendi.':fmt(on[0])+' gününe eklendi.'}
 if(k==='quick'){S.logs.push({id:uid(),d:today(),s:d.s,q:n(d.q),m:0})}
 if(k==='topic'){const s=f.dataset.s,t=d.t.trim();if(!t)return;delete S.hidden[s+'|'+t];if(!subjects()[s].includes(t))(S.custom[s]=S.custom[s]||[]).push(t)}
-if(k==='timer'){lastNote='';if(swReg&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();draft=d.s;S.timer={s:d.s,len:n(d.len),from:Date.now(),acc:0}}
 if(k==='wrong')S.wrong.unshift({id:uid(),d:today(),s:d.s,note:d.note.trim(),ok:false});
 if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind].map(([p,max],i)=>({p,c:n(d['c'+i]),w:n(d['w'+i]),max}));
 const bad=parts.find(p=>p.c+p.w>p.max);if(bad||!parts.some(p=>p.c+p.w)){let m=$('#err');if(!m){m=document.createElement('div');m.id='err';m.style.color='var(--bad)';f.append(m)}m.textContent=bad?bad.p+': doğru + yanlış '+bad.max+' sayısını geçemez.':'En az bir derse doğru veya yanlış sayısı gir.';return}
 S.exams.push({id:uid(),kind,name:d.name.trim(),d:d.d,parts})}
 save();render()});
-render();
+render();native();
 </script>
