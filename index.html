@@ -45,6 +45,8 @@ label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)
 #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6}
 #top button{width:100%;border:0;border-radius:0;background:var(--acc);color:var(--on);font-variant-numeric:tabular-nums}
 #brand{display:none}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.strip button{flex:none;min-width:78px;font-weight:400}
+label.pill{flex:none;min-width:0;flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
 details>summary{cursor:pointer;font-weight:700}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--side);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));z-index:5}
@@ -71,24 +73,15 @@ const TYT={
 "Kimya":L("Kimya Bilimi,Atom ve Periyodik Sistem,Kimyasal Türler Arası Etkileşimler,Maddenin Halleri,Doğa ve Kimya,Kimyanın Temel Kanunları,Mol Hesapları,Karışımlar,Asit Baz Tuz,Kimya Her Yerde"),
 "Biyoloji":L("Canlıların Ortak Özellikleri,Canlıların Temel Bileşenleri,Hücre,Sınıflandırma,Hücre Bölünmeleri,Kalıtım,Ekosistem Ekolojisi"),
 "Tarih":L("Tarih ve Zaman,İlk Çağ Uygarlıkları,İlk Türk Devletleri,İslam Tarihi,Türk İslam Devletleri,Osmanlı Tarihi,Milli Mücadele,Atatürkçülük ve İnkılaplar"),
-"Coğrafya":L("Doğa ve İnsan,Dünya'nın Şekli ve Hareketleri,Harita Bilgisi,İklim Bilgisi,Yer Şekilleri,Nüfus,Göç,Ekonomik Faaliyetler,Bölgeler,Doğal Afetler"),
-"Felsefe":L("Felsefeyi Tanıma,Bilgi Felsefesi,Varlık Felsefesi,Ahlak Felsefesi,Sanat Felsefesi,Din Felsefesi,Siyaset Felsefesi,Bilim Felsefesi"),
-"Din Kültürü":L("Bilgi ve İnanç,İslam ve İbadet,Ahlak,Vahiy ve Akıl,İslam Düşüncesinde Yorumlar")};
+"Coğrafya":L("Doğa ve İnsan,Dünya'nın Şekli ve Hareketleri,Harita Bilgisi,İklim Bilgisi,Yer Şekilleri,Nüfus,Göç,Ekonomik Faaliyetler,Bölgeler,Doğal Afetler")};
 const AYT={
 mat:{"AYT Matematik":L("Fonksiyonlar,Polinomlar,İkinci Dereceden Denklemler,Parabol,Eşitsizlikler,Permütasyon Kombinasyon Binom,Olasılık,Trigonometri,Logaritma,Diziler,Limit,Türev,İntegral,Karmaşık Sayılar"),"AYT Geometri":L("Üçgenler,Dörtgenler,Çember,Analitik Geometri,Dönüşümler,Çemberin Analitiği,Katı Cisimler")},
-fen:{"AYT Fizik":L("Vektörler,Bağıl Hareket,Newton'ın Hareket Yasaları,Atışlar,İtme ve Momentum,Tork ve Denge,Elektrik ve Manyetizma,Çembersel Hareket,Basit Harmonik Hareket,Dalga Mekaniği,Atom Fiziği ve Radyoaktivite,Modern Fizik"),"AYT Kimya":L("Modern Atom Teorisi,Gazlar,Sıvı Çözeltiler,Tepkimelerde Enerji,Tepkime Hızları,Kimyasal Denge,Asit Baz Dengesi,Çözünürlük Dengesi,Elektrokimya,Organik Kimya,Enerji Kaynakları"),"AYT Biyoloji":L("Sinir Sistemi,Endokrin Sistem,Duyu Organları,Destek ve Hareket,Sindirim,Dolaşım ve Bağışıklık,Solunum,Boşaltım,Üreme ve Gelişme,Komünite ve Popülasyon Ekolojisi,Genden Proteine,Canlılarda Enerji Dönüşümleri,Bitki Biyolojisi")},
-ede:{"Edebiyat":L("Anlam Bilgisi,Şiir Bilgisi,Söz Sanatları,İslamiyet Öncesi Türk Edebiyatı,Halk Edebiyatı,Divan Edebiyatı,Tanzimat,Servetifünun ve Fecriati,Milli Edebiyat,Cumhuriyet Dönemi,Edebi Akımlar"),"AYT Tarih":L("Osmanlı Tarihi,Milli Mücadele,İnkılap Tarihi,İki Savaş Arası Dönem,II. Dünya Savaşı,Soğuk Savaş,Küreselleşen Dünya"),"AYT Coğrafya":L("Ekosistem,Nüfus Politikaları,Türkiye Ekonomisi,Bölgesel Kalkınma,Küresel Ticaret,Çevre ve Toplum")},
-sos:{"Tarih-2":L("Tarih Bilimi,İlk ve Orta Çağ,Osmanlı Tarihi,Yakın Çağ,Çağdaş Türk ve Dünya Tarihi"),"Coğrafya-2":L("Doğal Sistemler,Beşeri Sistemler,Küresel Ortam,Çevre ve Toplum"),"Felsefe Grubu":L("Psikoloji,Sosyoloji,Mantık,Felsefe"),"AYT Din Kültürü":L("Dünya ve Ahiret,Kur'an'a Göre Hz. Muhammed,İnançla İlgili Meseleler,Yaşayan Dinler")},
-dil:{"Yabancı Dil":L("Vocabulary,Grammar,Cloze Test,Sentence Completion,Translation,Paragraph,Dialogue Completion,Restatement,Paragraph Completion,Irrelevant Sentence")}};
-const ALAN={SAY:['mat','fen'],EA:['mat','ede'],'SÖZ':['ede','sos'],'DİL':['dil']};
+fen:{"AYT Fizik":L("Vektörler,Bağıl Hareket,Newton'ın Hareket Yasaları,Atışlar,İtme ve Momentum,Tork ve Denge,Elektrik ve Manyetizma,Çembersel Hareket,Basit Harmonik Hareket,Dalga Mekaniği,Atom Fiziği ve Radyoaktivite,Modern Fizik"),"AYT Kimya":L("Modern Atom Teorisi,Gazlar,Sıvı Çözeltiler,Tepkimelerde Enerji,Tepkime Hızları,Kimyasal Denge,Asit Baz Dengesi,Çözünürlük Dengesi,Elektrokimya,Organik Kimya,Enerji Kaynakları"),"AYT Biyoloji":L("Sinir Sistemi,Endokrin Sistem,Duyu Organları,Destek ve Hareket,Sindirim,Dolaşım ve Bağışıklık,Solunum,Boşaltım,Üreme ve Gelişme,Komünite ve Popülasyon Ekolojisi,Genden Proteine,Canlılarda Enerji Dönüşümleri,Bitki Biyolojisi")}};
 const EXAMS={TYT:[["Türkçe",40],["Sosyal",20],["Matematik",40],["Fen",20]],
-SAY:[["Matematik",40],["Fizik",14],["Kimya",13],["Biyoloji",13]],
-EA:[["Matematik",40],["Edebiyat-Sosyal 1",40]],
-'SÖZ':[["Edebiyat-Sosyal 1",40],["Sosyal 2",40]],
-'DİL':[["Yabancı Dil",80]]};
-const DEF=()=>({alan:'SAY',date:'2027-06-19',goal:'',qGoal:150,theme:'dark',start:'',end:'',tasks:[],status:{},doneAt:{},reviewed:{},custom:{},hidden:{},logs:[],exams:[],wrong:[],timer:null});
-let S=DEF(),saveOk=true,tab='bugun',adding='',filter='all',branch='',picking=false,msg='',confirmId='',draft='';
-const clean=o=>{const d=DEF();if(!o||typeof o!=='object')return d;for(const k in d){const v=o[k];if(v===undefined)continue;if(Array.isArray(d[k])){if(Array.isArray(v))d[k]=v.filter(x=>x&&typeof x==='object')}else if(k==='timer')d[k]=v&&typeof v==='object'?v:null;else if(typeof v===typeof d[k]&&!Array.isArray(v)&&v!==null)d[k]=v}if(!ALAN[d.alan])d.alan='SAY';return d};
+AYT:[["Matematik",40],["Fizik",14],["Kimya",13],["Biyoloji",13]]};
+const DEF=()=>({date:'2027-06-19',goal:'',qGoal:150,theme:'dark',start:'',end:'',tasks:[],status:{},doneAt:{},reviewed:{},custom:{},hidden:{},logs:[],exams:[],wrong:[],timer:null});
+let S=DEF(),saveOk=true,tab='bugun',editing=false,sel='',filter='all',branch='',picking=false,msg='',confirmId='',draft='';
+const clean=o=>{const d=DEF();if(!o||typeof o!=='object')return d;for(const k in d){const v=o[k];if(v===undefined)continue;if(Array.isArray(d[k])){if(Array.isArray(v))d[k]=v.filter(x=>x&&typeof x==='object')}else if(k==='timer')d[k]=v&&typeof v==='object'?v:null;else if(typeof v===typeof d[k]&&!Array.isArray(v)&&v!==null)d[k]=v}return d};
 try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false}};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -99,7 +92,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const n=v=>Math.max(0,Number(v)||0);
 const theme=()=>{if(S.theme)document.documentElement.dataset.theme=S.theme;else delete document.documentElement.dataset.theme};
-function subjects(){const o={...TYT};ALAN[S.alan].forEach(g=>Object.assign(o,AYT[g]));for(const s in o)o[s]=[...o[s],...(S.custom[s]||[])].filter(t=>!(S.hidden[s+'|'+t]));return o}
+function subjects(){const o={...TYT};Object.values(AYT).forEach(g=>Object.assign(o,g));for(const s in o)o[s]=[...o[s],...(S.custom[s]||[])].filter(t=>!(S.hidden[s+'|'+t]));return o}
 const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
 const btn=(a,label,arg='',cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(arg)}">${label}</button>`;
 const del=(a,id)=>confirmId===id?btn(a,'Sil?',id,'p'):btn('ask','✕',id,'x');
@@ -112,37 +105,54 @@ const DAYS=(a,b)=>{const o=[];for(let d=a;d&&d<=b&&o.length<62;d=add(d,1))o.push
 const hue=x=>[...x.replace('AYT ','')].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
 const exam=x=>TYT[x]?'TYT':'AYT';
 function taskCard(t){const name=t.s.startsWith('AYT ')?t.s:exam(t.s)+' '+t.s;
-return `<div class="task ${t.done?'done':''}"><button type="button" class="body" data-a="toggle" data-v="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="o">${t.done?'✓':''}</span><span class="grow"><b class="t">${esc(name)}${t.topic?': '+esc(t.topic):''}${n(t.q)?' ['+n(t.q)+' Soru]':''}</b><span class="chips"><span class="chip">${fmt(t.d,{weekday:'long'})}</span>${n(t.m)?`<span class="chip">⏱ ${n(t.m)} dk</span>`:''}<span class="chip s" style="--h:${hue(t.s)}">${esc(t.s)}</span><span class="chip">${exam(t.s)}</span><span class="chip">${esc(t.type)}</span>${n(t.q)?`<span class="chip q">🎯 ${n(t.q)} Soru</span>`:''}</span></span></button>${del('dTask',t.id)}</div>`}
+return `<div class="task ${t.done?'done':''}"><button type="button" class="body" data-a="toggle" data-v="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="o">${t.done?'✓':''}</span><span class="grow"><b class="t">${esc(name)}${t.topic?': '+esc(t.topic):''}${n(t.q)?' ['+n(t.q)+' Soru]':''}</b><span class="chips"><span class="chip">${fmt(t.d,{weekday:'long'})}</span>${n(t.m)?`<span class="chip">⏱ ${n(t.m)} dk</span>`:''}<span class="chip s" style="--h:${hue(t.s)}">${esc(t.s)}</span><span class="chip">${exam(t.s)}</span><span class="chip">${esc(t.type)}</span>${t.book||t.pages?`<span class="chip">📖 ${esc(t.book||'')}${t.pages?' s. '+esc(t.pages):''}</span>`:''}${n(t.q)?`<span class="chip q">🎯 ${n(t.q)} Soru</span>`:''}</span></span></button>${del('dTask',t.id)}</div>`}
+const label=x=>x.startsWith('AYT ')?x:'TYT '+x;
 function dayBlock(d){const all=S.tasks.filter(t=>t.d===d),show=all.filter(t=>(filter==='all'||(filter==='done')===!!t.done)&&(!branch||t.s===branch));
-return `<div class="card day ${d===today()?'now':''}"><div class="grow"><b>${fmt(d,{weekday:'long'})}</b>, ${fmt(d,{day:'numeric',month:'long',year:'numeric'})}${d===today()?' <span class="chip">Bugün</span>':''}<div class="mut">${all.filter(t=>t.done).length} / ${all.length} tamamlandı</div></div>${btn('adding',adding===d?'Kapat':'+ Görev ekle',d)}</div>${adding===d?taskForm().replace('<form','<form data-d="'+d+'"'):''}${show.map(taskCard).join('')}`}
-function taskForm(){const sb=subjects(),names=Object.keys(sb);if(!names.includes(draft))draft=names[0];
-return `<form class="card" data-f="task"><h3>Görev ekle</h3><div class="row"><label>Ders<select name="s" data-c="draft">${opts(names,draft)}</select></label><label>Konu<input name="topic" list="tl" placeholder="Seç ya da yaz"><datalist id="tl">${sb[draft].map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label></div>
-<div class="row"><label>Tür<select name="type">${opts(['Konu','Soru çözümü','Tekrar','Deneme','Diğer'])}</select></label><label>Soru<input name="q" type="number" inputmode="numeric" min="0"></label><label>Dakika<input name="m" type="number" inputmode="numeric" min="0"></label></div>
-<label class="row" style="flex-direction:row"><input type="checkbox" name="rep">4 hafta boyunca her hafta tekrarla</label><button class="p">Ekle</button></form>`}
+return `<div class="card day ${d===today()?'now':''}"><div class="grow"><b>${fmt(d,{weekday:'long'})}</b>, ${fmt(d,{day:'numeric',month:'long',year:'numeric'})}${d===today()?' <span class="chip">Bugün</span>':''}<div class="mut">${all.filter(t=>t.done).length} / ${all.length} tamamlandı</div></div>${btn('adding','+ Görev ekle',d)}</div>${show.map(taskCard).join('')}`}
+const ROUTINES=[['+ 20 soru paragraf (25 dk)','Türkçe','Paragraf',20,25,'Soru çözümü'],['+ 15 soru problem (30 dk)','Matematik','Problemler',15,30,'Soru çözümü'],['+ 12 soru geometri (25 dk)','Geometri','Günlük rutin',12,25,'Soru çözümü'],['+ Branş denemesi (45 dk)','','Branş denemesi',0,45,'Deneme']];
+function builder(days){if(!days.includes(sel))sel=days.includes(today())?today():days[0];
+const sb=subjects(),names=Object.keys(sb);if(!names.includes(draft))draft='Matematik';
+const books=[...new Set(S.tasks.map(t=>t.book).filter(Boolean))],day=S.tasks.filter(t=>t.d===sel);
+return `<h1><span>Görev ekle</span></h1><div class="mut">Düzenlenecek günü seç</div>
+<div class="strip">${days.map(d=>`<button type="button" data-a="sel" data-v="${d}" class="${d===sel?'p':''}" aria-pressed="${d===sel}">${fmt(d,{weekday:'short'})}<br><b>${fmt(d)}</b><br><small>${S.tasks.filter(t=>t.d===d).length} görev</small></button>`).join('')}</div>
+<div class="card"><h3>Seçili güne hazır rutin ekle</h3><div class="row">${ROUTINES.map((r,i)=>btn('routine',r[0],i)).join('')}</div></div>
+<form class="card" data-f="task"><h3>Ders ve konu görevi ekle</h3>
+<div class="row"><label>Ders<select name="s" data-c="draft">${names.map(x=>`<option value="${esc(x)}" ${x===draft?'selected':''}>${esc(label(x))}</option>`).join('')}</select></label><label>Konu / açıklama<input name="topic" list="tl" placeholder="Seç ya da yaz"><datalist id="tl">${sb[draft].map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label></div>
+<div class="row"><label>Hedef soru<input name="q" type="number" inputmode="numeric" min="0"></label><label>Süre (dk)<input name="m" type="number" inputmode="numeric" min="0"></label></div>
+<div class="row">${[25,40,50,60,90,120].map(m=>btn('dur',m+' dk',m)).join('')}</div>
+<div class="row"><label>Kitap<input name="book" list="bk-list" placeholder="İsteğe bağlı"><datalist id="bk-list">${books.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label><label>Tür<select name="type">${opts(['Konu','Soru çözümü','Tekrar','Deneme','Diğer'])}</select></label></div>
+<div class="row"><label>Başlangıç sayfası<input name="p1" type="number" inputmode="numeric" min="1"></label><label>Bitiş sayfası<input name="p2" type="number" inputmode="numeric" min="1"></label></div>
+<div class="row"><div class="grow mut">Görevin ekleneceği günler (seçmezsen seçili güne)</div>${btn('allDays','Hepsini seç')}</div>
+<div class="row">${days.map(d=>`<label class="pill"><input type="checkbox" name="on" value="${d}">${fmt(d,{weekday:'short'})} ${+d.slice(8)}</label>`).join('')}</div>
+<button class="p">Görevi ekle</button></form>
+<h2>${fmt(sel,{day:'numeric',month:'long'})} görevleri (${day.length})</h2>${day.map(taskCard).join('')||'<div class="card mut">Bu güne henüz görev eklemedin.</div>'}
+${btn('closeEdit','Bitti, programı göster','','p')}`}
+const finished=()=>{if(!S.end)return false;const t=S.tasks.filter(x=>x.d>=S.start&&x.d<=S.end);return today()>S.end||(today()===S.end&&t.length>0&&t.every(x=>x.done))};
+const nextCard=()=>finished()?`<div class="card day now"><div class="grow"><b>${today()>S.end?'Programının süresi bitti':'Programı tamamladın'}</b><div class="mut">Sıradaki günleri planla.</div></div>${btn('next','Yeni program oluştur','','p')}</div>`:'';
 function reviews(){const t=today(),out=[];for(const k in S.doneAt){if(S.status[k]!==2)continue;const r=n(S.reviewed[k]),gap=[1,7,21,45][r];if(gap&&add(S.doneAt[k],gap)<=t)out.push(k)}return out}
 const V={
 bugun(){const t=today(),left=Math.ceil((new Date(S.date+'T10:15')-new Date())/864e5),q=solved(t),rv=reviews();
 return `<h1><span>${left>0?left+' gün':'Sınav zamanı'}</span> kaldı</h1><div class="mut">${fmt(t,{weekday:'long',day:'numeric',month:'long'})} · YKS: ${fmt(S.date,{day:'numeric',month:'long',year:'numeric'})}${S.goal?' · Hedef: '+esc(S.goal):''}</div>
 <div class="card"><div class="stats"><div><div class="big">${mins(t)}</div><div class="mut">dakika</div></div><div><div class="big">${q}</div><div class="mut">/ ${n(S.qGoal)} soru</div></div><div><div class="big">${streak()}</div><div class="mut">gün seri</div></div></div><div class="bar"><i style="width:${Math.min(100,q/(n(S.qGoal)||1)*100)}%"></i></div>
 <form class="row" data-f="quick"><select name="s" class="grow" aria-label="Ders">${opts(Object.keys(subjects()))}</select><input name="q" type="number" inputmode="numeric" min="1" required placeholder="soru" aria-label="Çözülen soru" style="width:80px"><button>Ekle</button></form></div>
-<h2>Bugünün planı</h2>${dayBlock(t)}${rv.length?`<h2>Tekrar zamanı</h2>`+rv.map(k=>`<div class="card"><div class="row"><div class="grow">${esc(k.replace('|',' · '))}</div>${btn('rev','Tekrar ettim',k)}</div></div>`).join(''):''}`},
+${nextCard()}<h2>Bugünün planı</h2>${dayBlock(t)}${rv.length?`<h2>Tekrar zamanı</h2>`+rv.map(k=>`<div class="card"><div class="row"><div class="grow">${esc(k.replace('|',' · '))}</div>${btn('rev','Tekrar ettim',k)}</div></div>`).join(''):''}`},
 program(){const now=new Date(today()+'T12:00'),mon=add(today(),-((now.getDay()+6)%7));
 if(!S.start||picking)return `<h1><span>Program</span></h1><form class="card" data-f="range"><h3>Hangi günleri planlayacaksın?</h3><div class="row"><label>Başlangıç<input type="date" name="a" required value="${esc(S.start||mon)}"></label><label>Bitiş<input type="date" name="b" required value="${esc(S.end||add(mon,6))}"></label></div><button class="p">Programı oluştur</button>${S.start?btn('pick','Vazgeç'):''}</form>`;
-const days=DAYS(S.start,S.end),all=S.tasks.filter(t=>days.includes(t.d)),done=all.filter(t=>t.done).length;
+const days=DAYS(S.start,S.end);if(editing)return builder(days);const all=S.tasks.filter(t=>days.includes(t.d)),done=all.filter(t=>t.done).length;
 const names=[...new Set(all.map(t=>t.s))];if(!names.includes(branch))branch='';
-return `<h1><span>Çalışma planı</span></h1><div class="row"><div class="grow">${fmt(S.start)} – ${fmt(S.end)}</div>${btn('pick','Tarihleri değiştir')}</div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
+return `<h1><span>Çalışma planı</span></h1>${nextCard()}<div class="row"><div class="grow">${fmt(S.start)} – ${fmt(S.end)}</div>${btn('pick','Tarihleri değiştir')}</div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
 <div class="row">${[['all','Görevler',all.length],['left','Kalanlar',all.length-done],['done','Tamamlanan',done]].map(([k,l,c])=>btn('filter',l+' ('+c+')',k,filter===k?'sel':'')).join('')}<select data-c="branch" aria-label="Branş" class="grow"><option value="">Tüm dersler</option>${opts(names,branch)}</select></div>
 ${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini buraya kopyala')}`},
 konu(){const sb=subjects(),lab=['Başlamadım','Çalışıyorum','Bitti'];
-return `<h1><span>Konular</span></h1><div class="mut">${S.alan} · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
+return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
 sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m));
 return `<h1><span>Sayaç</span></h1><div class="card" style="text-align:center"><div class="big" id="clock" style="font-size:56px">00:00</div><div class="mut">${T?esc(T.s)+(T.len?' · '+T.len+' dk pomodoro':' · kronometre')+(T.from?'':' · duraklatıldı'):'Ders seç, süreyi başlat'}</div>
 ${T?`<div class="row" style="justify-content:center">${btn('pause',T.from?'Duraklat':'Devam et')}${btn('stop','Bitir ve kaydet','','p')}${btn('cancel','Vazgeç')}</div>`:`<form data-f="timer" class="row"><select name="s" class="grow" aria-label="Ders">${opts(Object.keys(subjects()),draft)}</select><select name="len" aria-label="Mod"><option value="25">25 dk</option><option value="40">40 dk</option><option value="50">50 dk</option><option value="0">Kronometre</option></select><button class="p">Başlat</button></form>`}</div>
 <h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
-deneme(){const kind=V.kind||'TYT',parts=EXAMS[kind==='TYT'?'TYT':S.alan];
+deneme(){const kind=V.kind||'TYT',parts=EXAMS[kind];
 const list=[...S.exams].sort((a,b)=>String(b.d).localeCompare(a.d));
 const chart=k=>{const a=list.filter(e=>e.kind===k).reverse().slice(-10);if(a.length<2)return'';const max=k==='TYT'?120:80,x=i=>30+i*(290/(a.length-1)),y=v=>110-Math.max(0,v)/max*95;return `<div class="card"><h3>${k} net grafiği</h3><svg viewBox="0 0 340 130" role="img" aria-label="${k} net grafiği">${[0,max/2,max].map(v=>`<line x1="28" x2="325" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v)+4}">${v}</text>`).join('')}<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${a.map((e,i)=>x(i)+','+y(net(e))).join(' ')}"/>${a.map((e,i)=>`<circle cx="${x(i)}" cy="${y(net(e))}" r="3.5" fill="var(--acc)"/>`).join('')}<text x="30" y="126">${fmt(a[0].d)}</text><text x="320" y="126" text-anchor="end">${fmt(a[a.length-1].d)}</text></svg></div>`};
-return `<h1><span>Denemeler</span></h1><div class="row">${btn('kind','TYT','TYT',kind==='TYT'?'sel':'')}${btn('kind','AYT ('+S.alan+')','AYT',kind==='AYT'?'sel':'')}</div>
+return `<h1><span>Denemeler</span></h1><div class="row">${btn('kind','TYT','TYT',kind==='TYT'?'sel':'')}${btn('kind','AYT','AYT',kind==='AYT'?'sel':'')}</div>
 <form class="card" data-f="exam"><div class="row"><label>Deneme adı<input name="name" placeholder="Yayın / no"></label><label>Tarih<input name="d" type="date" value="${today()}" required></label></div>${parts.map(([p,max],i)=>`<div class="row" style="flex-wrap:nowrap"><div class="grow">${p} <span class="mut">${max}</span></div><input name="c${i}" data-max="${max}" type="number" inputmode="numeric" min="0" max="${max}" placeholder="D" aria-label="${p} doğru" style="width:72px"><input name="w${i}" type="number" inputmode="numeric" min="0" max="${max}" placeholder="Y" aria-label="${p} yanlış" style="width:72px"></div>`).join('')}<button class="p">Denemeyi kaydet</button></form>${chart('TYT')}${chart('AYT')}
 ${list.map(e=>`<div class="card"><div class="row"><div class="grow"><b>${esc(e.kind)} · ${esc(e.name)||'Deneme'}</b><div class="mut">${fmt(e.d)} · ${e.parts.map(p=>esc(p.p)+' '+(n(p.c)-n(p.w)/4)).join(' · ')}</div></div><div class="big">${net(e)}</div>${del('dExam',e.id)}</div></div>`).join('')||'<div class="card mut">Henüz deneme yok. İlk netlerini gir.</div>'}`},
 diger(){const days=[...Array(7)].map((_,i)=>add(today(),i-6)),mx=Math.max(60,...days.map(mins));const by={};S.logs.filter(l=>days.includes(l.d)&&n(l.m)).forEach(l=>by[l.s]=(by[l.s]||0)+n(l.m));
@@ -150,7 +160,7 @@ const total=S.logs.reduce((a,l)=>a+n(l.m),0),tq=S.logs.reduce((a,l)=>a+n(l.q),0)
 return `<h1><span>İstatistik</span></h1><div class="card"><div class="mut">Son 7 gün (dakika) · Toplam ${dur(total)}, ${tq} soru</div><svg viewBox="0 0 350 130" role="img" aria-label="Son 7 gün çalışma süresi">${days.map((d,i)=>{const m=mins(d),h=m/mx*85;return `<rect x="${i*50+10}" y="${105-h}" width="30" height="${h}" fill="var(--acc)"/><text x="${i*50+25}" y="${100-h}" text-anchor="middle">${m}</text><text x="${i*50+25}" y="122" text-anchor="middle">${fmt(d,{weekday:'short'})}</text>`}).join('')}</svg>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([s,m])=>`<div class="row"><div class="grow">${esc(s)}</div><span class="mut">${dur(m)}</span></div>`).join('')}</div>
 <h2>Yanlış defteri</h2><form class="card" data-f="wrong"><select name="s" aria-label="Ders">${opts(Object.keys(subjects()))}</select><textarea name="note" required placeholder="Hangi soru, neden yanlış, doğrusu ne?" aria-label="Not"></textarea><button class="p">Deftere ekle</button></form>
 ${S.wrong.map(w=>`<div class="card ${w.ok?'done':''}"><div class="row"><input type="checkbox" aria-label="Öğrendim" data-c="wrong" data-v="${esc(w.id)}" ${w.ok?'checked':''}><div class="grow"><div class="t" style="white-space:pre-wrap">${esc(w.note)}</div><div class="mut">${esc(w.s)} · ${fmt(w.d)}</div></div>${del('dWrong',w.id)}</div></div>`).join('')}
-<h2>Ayarlar</h2><div class="card"><div class="row"><label>Alan<select data-c="set" data-v="alan">${opts(Object.keys(ALAN),S.alan)}</select></label><label>Sınav tarihi<input type="date" data-c="set" data-v="date" value="${esc(S.date)}"></label></div><div class="row"><label>Hedef bölüm<input data-c="set" data-v="goal" value="${esc(S.goal)}"></label><label>Günlük soru hedefi<input type="number" min="1" data-c="set" data-v="qGoal" value="${n(S.qGoal)}"></label></div><label>Tema<select data-c="set" data-v="theme"><option value="" ${S.theme===''?'selected':''}>Sistem</option><option value="light" ${S.theme==='light'?'selected':''}>Açık</option><option value="dark" ${S.theme==='dark'?'selected':''}>Koyu</option></select></label></div>
+<h2>Ayarlar</h2><div class="card"><div class="row"><label>Sınav tarihi<input type="date" data-c="set" data-v="date" value="${esc(S.date)}"></label></div><div class="row"><label>Hedef bölüm<input data-c="set" data-v="goal" value="${esc(S.goal)}"></label><label>Günlük soru hedefi<input type="number" min="1" data-c="set" data-v="qGoal" value="${n(S.qGoal)}"></label></div><label>Tema<select data-c="set" data-v="theme"><option value="" ${S.theme===''?'selected':''}>Sistem</option><option value="light" ${S.theme==='light'?'selected':''}>Açık</option><option value="dark" ${S.theme==='dark'?'selected':''}>Koyu</option></select></label></div>
 <div class="card"><h3>Yedek</h3><div class="mut">Veriler sadece bu cihazın tarayıcısında durur. Arada yedeği kopyalayıp notlarına yapıştır.</div>${btn('backup','Yedeği kopyala')}<textarea id="bk" aria-label="Yedek metni" placeholder="Geri yüklemek için yedeği buraya yapıştır"></textarea>${btn('restore',confirmId==='restore'?'Mevcut veriler silinecek, onayla':'Yedekten geri yükle')}</div>`}};
 V.open=new Set();
 const TABS=[['bugun','Bugün'],['program','Program'],['konu','Konular'],['sayac','Sayaç'],['deneme','Deneme'],['diger','Diğer']];
@@ -174,32 +184,35 @@ setInterval(tick,500);
 const act={
 ask:v=>confirmId=v,dTask:v=>S.tasks=S.tasks.filter(t=>t.id!==v),dLog:v=>S.logs=S.logs.filter(t=>t.id!==v),dExam:v=>S.exams=S.exams.filter(t=>t.id!==v),dWrong:v=>S.wrong=S.wrong.filter(t=>t.id!==v),
 dTopic:v=>{S.hidden[v]=1;delete S.status[v];delete S.doneAt[v]},
-adding:v=>adding=adding===v?'':v,pick:()=>picking=!picking,filter:v=>filter=v,
+adding:v=>{tab='program';if(S.start&&v>=S.start&&v<=S.end){editing=true;sel=v;picking=false}else{picking=true;editing=false}scrollTo(0,0)},pick:()=>picking=!picking,
+sel:v=>sel=v,closeEdit:()=>{editing=false;scrollTo(0,0)},next:()=>{const a=add(S.end,1)>today()?add(S.end,1):today();tab='program';S.start=a;S.end=add(a,6);picking=true;editing=false;scrollTo(0,0)},
+routine:v=>{const [,s2,topic,q,m,type]=ROUTINES[v];S.tasks.push({id:uid(),d:sel,s:s2||draft,topic,type,q,m,done:false});msg=fmt(sel)+' gününe eklendi.'},filter:v=>filter=v,
 toggle:v=>{const t=S.tasks.find(x=>x.id===v);if(t)t.done=!t.done},goTimer:()=>tab='sayac',kind:v=>V.kind=v,
 st:v=>{const s=((S.status[v]||0)+1)%3;S.status[v]=s;if(s===2){S.doneAt[v]=today();S.reviewed[v]=0}else delete S.doneAt[v]},
 rev:v=>{S.reviewed[v]=n(S.reviewed[v])+1;S.doneAt[v]=today()},
 copy:()=>{let c=0;const days=DAYS(S.start,S.end);for(const d of days)for(const t of S.tasks.filter(x=>x.d===add(d,-7)))if(!S.tasks.some(x=>x.d===d&&x.s===t.s&&x.topic===t.topic&&x.type===t.type)){S.tasks.push({...t,id:uid(),d,done:false});c++}msg=c?c+' görev kopyalandı.':'Kopyalanacak görev yok.'},
 pause:()=>{const T=S.timer;if(T.from){T.acc=elapsed();T.from=0}else T.from=Date.now()},stop:()=>finish(),cancel:()=>S.timer=null};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a],button[data-tab]');if(!b)return;
-if(b.dataset.tab){tab=b.dataset.tab;msg=confirmId='';render();scrollTo(0,0);return}
+if(b.dataset.tab){tab=b.dataset.tab;editing=false;msg=confirmId='';render();scrollTo(0,0);return}
 const a=b.dataset.a,v=b.dataset.v;
 if(a==='backup'){const s=JSON.stringify(S),t=$('#bk');t.value=s;const sel=()=>{t.select();b.textContent='Metni seçtim, kopyala'};try{navigator.clipboard.writeText(s).then(()=>b.textContent='Kopyalandı',sel)}catch(x){sel()}return}
 if(a==='restore'){const s=$('#bk').value;let o;try{o=JSON.parse(s);if(!Array.isArray(o.tasks))throw 0}catch(x){msg='Yedek metni geçersiz. Tamamını yapıştırdığından emin ol.';confirmId='';render();scrollTo(0,0);return}
 if(confirmId!=='restore'){confirmId='restore';b.textContent='Mevcut veriler silinecek, onayla';return}S=clean(o);confirmId='';msg='Yedek geri yüklendi.';save();render();scrollTo(0,0);return}
-msg='';act[a](v);if(a!=='ask')confirmId='';save();render()});
+msg='';if(a==='dur'){b.form.m.value=v;return}if(a==='allDays'){b.form.querySelectorAll('[name=on]').forEach(x=>x.checked=true);return}act[a](v);if(a!=='ask')confirmId='';save();render()});
 document.addEventListener('change',e=>{const el=e.target,c=el.dataset.c,v=el.dataset.v;if(!c)return;
 if(c==='draft'){draft=el.value;const l=$('#tl');l.innerHTML=subjects()[draft].map(t=>`<option value="${esc(t)}">`).join('');return}
 if(c==='branch'){branch=el.value;render();return}if(c==='wrong')S.wrong.find(t=>t.id===v).ok=el.checked;
 if(c==='set')S[v]=v==='qGoal'?n(el.value):el.value;save();render()});
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.s;if(s)e.target.open?V.open.add(s):V.open.delete(s)},true);
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=f.dataset.f;msg='';
-if(k==='range'){if(d.b<d.a||DAYS(d.a,d.b).length<1||add(d.a,61)<d.b){msg='Bitiş, başlangıçtan sonra ve en fazla 2 ay ileride olmalı.';render();return}S.start=d.a;S.end=d.b;picking=false}
-if(k==='task'){adding='';for(let i=0;i<(d.rep?4:1);i++)S.tasks.push({id:uid(),d:add(f.dataset.d,i*7),s:d.s,topic:d.topic.trim(),type:d.type,q:n(d.q),m:n(d.m),done:false})}
+if(k==='range'){if(d.b<d.a||DAYS(d.a,d.b).length<1||add(d.a,61)<d.b){msg='Bitiş, başlangıçtan sonra ve en fazla 2 ay ileride olmalı.';render();return}S.start=d.a;S.end=d.b;picking=false;editing=true;sel=d.a}
+if(k==='task'){let on=new FormData(f).getAll('on');if(!on.length)on=[sel];const pages=[n(d.p1),n(d.p2)].filter(Boolean).join('–');draft=d.s;
+for(const x of on)S.tasks.push({id:uid(),d:x,s:d.s,topic:d.topic.trim(),type:d.type,q:n(d.q),m:n(d.m),book:d.book.trim(),pages,done:false});msg=on.length>1?on.length+' güne eklendi.':fmt(on[0])+' gününe eklendi.'}
 if(k==='quick'){S.logs.push({id:uid(),d:today(),s:d.s,q:n(d.q),m:0})}
 if(k==='topic'){const s=f.dataset.s,t=d.t.trim();if(!t)return;delete S.hidden[s+'|'+t];if(!subjects()[s].includes(t))(S.custom[s]=S.custom[s]||[]).push(t)}
 if(k==='timer'){lastNote='';if(swReg&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();draft=d.s;S.timer={s:d.s,len:n(d.len),from:Date.now(),acc:0}}
 if(k==='wrong')S.wrong.unshift({id:uid(),d:today(),s:d.s,note:d.note.trim(),ok:false});
-if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind==='TYT'?'TYT':S.alan].map(([p,max],i)=>({p,c:n(d['c'+i]),w:n(d['w'+i]),max}));
+if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind].map(([p,max],i)=>({p,c:n(d['c'+i]),w:n(d['w'+i]),max}));
 const bad=parts.find(p=>p.c+p.w>p.max);if(bad||!parts.some(p=>p.c+p.w)){let m=$('#err');if(!m){m=document.createElement('div');m.id='err';m.style.color='var(--bad)';f.append(m)}m.textContent=bad?bad.p+': doğru + yanlış '+bad.max+' sayısını geçemez.':'En az bir derse doğru veya yanlış sayısı gir.';return}
 S.exams.push({id:uid(),kind,name:d.name.trim(),d:d.d,parts})}
 save();render()});

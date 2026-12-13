@@ -1,6 +1,6 @@
 # YKS Takip
 
-Tarih aralıklı ders programı, konu takibi, pomodoro ve kronometre, deneme netleri, yanlış defteri, istatistik.
+Sayısal öğrenciler için tarih aralıklı ders programı, konu takibi, pomodoro ve kronometre, deneme netleri, yanlış defteri, istatistik.
 
 ## Telefona kurma
 1. GitHub'da Settings > Pages > Source: "Deploy from a branch", Branch: `main` / `(root)`, Save.
