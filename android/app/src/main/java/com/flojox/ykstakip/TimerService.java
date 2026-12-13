@@ -9,13 +9,90 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.WindowManager;
+import android.widget.Chronometer;
 import android.text.format.DateUtils;
 
 public class TimerService extends Service {
+    private static TimerService instance;
+    private Chronometer bubble;
+    private boolean running;
+    private long start, elapsed;
+
+    static void refresh() { if (instance != null) instance.drawBubble(); }
+
+    /** Uygulama ekranda değilken üstte sayan küçük saat. */
+    private void drawBubble() {
+        WindowManager wm = getSystemService(WindowManager.class);
+        if (MainActivity.visible || !Settings.canDrawOverlays(this)) { removeBubble(); return; }
+        if (bubble == null) {
+            float dp = getResources().getDisplayMetrics().density;
+            Chronometer c = new Chronometer(this);
+            c.setTextColor(Color.WHITE);
+            c.setTextSize(16);
+            c.setPadding((int) (14 * dp), (int) (5 * dp), (int) (14 * dp), (int) (5 * dp));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.rgb(79, 70, 229));
+            bg.setCornerRadius(20 * dp);
+            c.setBackground(bg);
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            float[] down = new float[4];
+            // Sürükleyerek taşınır, dokununca uygulama açılır.
+            c.setOnTouchListener((v, e) -> {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    down[0] = e.getRawX(); down[1] = e.getRawY(); down[2] = p.x; down[3] = p.y;
+                } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    p.x = (int) (down[2] + e.getRawX() - down[0]);
+                    p.y = (int) (down[3] + e.getRawY() - down[1]);
+                    wm.updateViewLayout(v, p);
+                } else if (e.getAction() == MotionEvent.ACTION_UP
+                        && Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]) < 10 * dp) {
+                    startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
+                return true;
+            });
+            try { wm.addView(c, p); } catch (RuntimeException ignored) { return; }
+            bubble = c;
+        }
+        bubble.stop();
+        long past = running ? System.currentTimeMillis() - start : elapsed;
+        bubble.setBase(SystemClock.elapsedRealtime() - past);
+        if (running) bubble.start();
+        bubble.setAlpha(running ? 1f : 0.6f);
+    }
+
+    private void removeBubble() {
+        if (bubble == null) return;
+        bubble.stop();
+        getSystemService(WindowManager.class).removeView(bubble);
+        bubble = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        removeBubble();
+        instance = null;
+        super.onDestroy();
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) { stopSelf(); return START_NOT_STICKY; }
-        boolean running = intent.getBooleanExtra("running", true);
+        running = intent.getBooleanExtra("running", true);
+        start = intent.getLongExtra("start", System.currentTimeMillis());
+        elapsed = intent.getLongExtra("elapsed", 0);
+        instance = this;
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel("sayac", "Sayaç", NotificationManager.IMPORTANCE_DEFAULT);
         ch.setSound(null, null);
@@ -39,6 +116,7 @@ public class TimerService extends Service {
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, b.build());
+        drawBubble();
         return START_REDELIVER_INTENT;
     }
 

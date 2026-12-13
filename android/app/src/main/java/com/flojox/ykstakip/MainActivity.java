@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.Uri;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -14,7 +17,25 @@ import android.widget.FrameLayout;
 import android.view.WindowInsets;
 
 public class MainActivity extends Activity {
+    static boolean visible;
+    private static boolean askedOverlay;
     private WebView web;
+
+    @Override
+    protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); }
+
+    @Override
+    protected void onStop() { visible = false; TimerService.refresh(); super.onStop(); }
+
+    /** Sayacın diğer uygulamaların üstünde görünmesi için izin ister (açılış başına bir kez). */
+    private void askOverlay() {
+        if (askedOverlay || Settings.canDrawOverlays(this)) return;
+        askedOverlay = true;
+        Toast.makeText(this, "Sayacı ekranın üstünde görmek için YKS Takip'e izin ver", Toast.LENGTH_LONG).show();
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException ignored) { }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,7 +63,11 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void run(double elapsed) { send((long) elapsed, true); }
+        @JavascriptInterface public void run(double elapsed) {
+            send((long) elapsed, true);
+            // Yalnızca yeni başlatırken sor, uygulama açılırken değil.
+            if (elapsed < 1000) runOnUiThread(MainActivity.this::askOverlay);
+        }
         @JavascriptInterface public void pause(double elapsed) { send((long) elapsed, false); }
         @JavascriptInterface public void stop() { stopService(new Intent(MainActivity.this, TimerService.class)); }
 
