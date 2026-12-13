@@ -138,7 +138,7 @@ return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokunun
 sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m));
 return `<h1><span>Sayaç</span></h1><div class="card" style="text-align:center"><div class="big" id="clock" style="font-size:56px">00:00</div><div class="mut">${T?(T.from?'Çalışıyor':'Duraklatıldı'):'Başlat, süre sıfırdan saysın'}</div>
 <div class="row" style="justify-content:center">${T?btn('pause',T.from?'Duraklat':'Devam et')+btn('stop','Bitir ve kaydet','','p')+btn('cancel','Vazgeç'):btn('start','Başlat','','p')}</div></div>
-<h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
+${window.Android&&Android.status?`<div class="card"><h3>Üstte görünme</h3><div class="mut">${esc(Android.status())}</div>${btn('live','Bildirim ayarlarını aç')}${btn('bubble','Yüzen saat: '+(Android.bubble()?'açık':'kapalı'))}</div>`:''}<h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
 deneme(){const kind=V.kind||'TYT',parts=EXAMS[kind];
 const list=[...S.exams].sort((a,b)=>String(b.d).localeCompare(a.d));
 const chart=k=>{const a=list.filter(e=>e.kind===k).reverse().slice(-10);if(a.length<2)return'';const max=k==='TYT'?120:80,x=i=>30+i*(290/(a.length-1)),y=v=>110-Math.max(0,v)/max*95;return `<div class="card"><h3>${k} net grafiği</h3><svg viewBox="0 0 340 130" role="img" aria-label="${k} net grafiği">${[0,max/2,max].map(v=>`<line x1="28" x2="325" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v)+4}">${v}</text>`).join('')}<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${a.map((e,i)=>x(i)+','+y(net(e))).join(' ')}"/>${a.map((e,i)=>`<circle cx="${x(i)}" cy="${y(net(e))}" r="3.5" fill="var(--acc)"/>`).join('')}<text x="30" y="126">${fmt(a[0].d)}</text><text x="320" y="126" text-anchor="end">${fmt(a[a.length-1].d)}</text></svg></div>`};
@@ -166,6 +166,7 @@ const clockText=()=>{const s=Math.floor(elapsed()/1000),h=Math.floor(s/3600),p=x
 // Android uygulamasında bildirim çubuğundaki kronometre
 function native(){if(!window.Android)return;const T=S.timer;if(!T)Android.stop();else if(T.from)Android.run(elapsed());else Android.pause(elapsed())}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+function applyNative(){if(!window.Android||!Android.pending)return;const r=Android.pending();if(!r)return;const p=JSON.parse(r),T=S.timer;if(!T)return;T.acc=p.e;T.from=p.s==='run'?p.at:0;if(p.s==='finish')finish();save();render()}
 function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · YKS Takip':'YKS Takip';if(!T||tab==='sayac'){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+(T.from?'':' (duraklatıldı)')}
 function tick(){const el=$('#clock');topBar();if(el)el.textContent=clockText()}
 setInterval(tick,500);
@@ -175,7 +176,7 @@ dTopic:v=>{S.hidden[v]=1;delete S.status[v];delete S.doneAt[v]},
 adding:v=>{tab='program';if(S.start&&v>=S.start&&v<=S.end){editing=true;sel=v;picking=false}else{picking=true;editing=false}scrollTo(0,0)},pick:()=>picking=!picking,
 sel:v=>sel=v,closeEdit:()=>{editing=false;scrollTo(0,0)},next:()=>{const a=add(S.end,1)>today()?add(S.end,1):today();tab='program';S.start=a;S.end=add(a,6);picking=true;editing=false;scrollTo(0,0)},
 routine:v=>{const [,s2,topic,q,m,type]=ROUTINES[v];S.tasks.push({id:uid(),d:sel,s:s2||draft,topic,type,q,m,done:false});msg=fmt(sel)+' gününe eklendi.'},filter:v=>filter=v,
-toggle:v=>{const t=S.tasks.find(x=>x.id===v);if(t)t.done=!t.done},goTimer:()=>tab='sayac',kind:v=>V.kind=v,
+toggle:v=>{const t=S.tasks.find(x=>x.id===v);if(t)t.done=!t.done},goTimer:()=>tab='sayac',live:()=>Android.liveSettings(),bubble:()=>Android.toggleBubble(),kind:v=>V.kind=v,
 st:v=>{const s=((S.status[v]||0)+1)%3;S.status[v]=s;if(s===2){S.doneAt[v]=today();S.reviewed[v]=0}else delete S.doneAt[v]},
 rev:v=>{S.reviewed[v]=n(S.reviewed[v])+1;S.doneAt[v]=today()},
 copy:()=>{let c=0;const days=DAYS(S.start,S.end);for(const d of days)for(const t of S.tasks.filter(x=>x.d===add(d,-7)))if(!S.tasks.some(x=>x.d===d&&x.s===t.s&&x.topic===t.topic&&x.type===t.type)){S.tasks.push({...t,id:uid(),d,done:false});c++}msg=c?c+' görev kopyalandı.':'Kopyalanacak görev yok.'},
@@ -205,5 +206,5 @@ if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind].map(([p,max],i)=>({p,c
 const bad=parts.find(p=>p.c+p.w>p.max);if(bad||!parts.some(p=>p.c+p.w)){let m=$('#err');if(!m){m=document.createElement('div');m.id='err';m.style.color='var(--bad)';f.append(m)}m.textContent=bad?bad.p+': doğru + yanlış '+bad.max+' sayısını geçemez.':'En az bir derse doğru veya yanlış sayısı gir.';return}
 S.exams.push({id:uid(),kind,name:d.name.trim(),d:d.d,parts})}
 save();render()});
-render();native();
+render();applyNative();native();
 </script>

@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
@@ -13,6 +14,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.Icon;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -26,12 +28,17 @@ public class TimerService extends Service {
     private boolean running;
     private long start, elapsed;
 
+    static boolean bubbleWanted(Context c) {
+        // Android 16+ canlı bildirim gösterebildiği için yüzen saat orada varsayılan olarak kapalı.
+        return c.getSharedPreferences("sayac", MODE_PRIVATE).getBoolean("bubble", Build.VERSION.SDK_INT < 36);
+    }
+
     static void refresh() { if (instance != null) instance.drawBubble(); }
 
     /** Uygulama ekranda değilken üstte sayan küçük saat. */
     private void drawBubble() {
         WindowManager wm = getSystemService(WindowManager.class);
-        if (MainActivity.visible || !Settings.canDrawOverlays(this)) { removeBubble(); return; }
+        if (MainActivity.visible || !bubbleWanted(this) || !Settings.canDrawOverlays(this)) { removeBubble(); return; }
         if (bubble == null) {
             float dp = getResources().getDisplayMetrics().density;
             Chronometer c = new Chronometer(this);
@@ -93,6 +100,24 @@ public class TimerService extends Service {
         start = intent.getLongExtra("start", System.currentTimeMillis());
         elapsed = intent.getLongExtra("elapsed", 0);
         instance = this;
+        String action = intent.getAction();
+        if (action != null) {
+            long now = System.currentTimeMillis();
+            long past = running ? now - start : elapsed;
+            boolean finish = action.equals("finish");
+            running = !finish && !running;
+            elapsed = past;
+            start = now - past;
+            // Uygulama kapalıysa bir sonraki açılışta işlenir.
+            getSharedPreferences("sayac", MODE_PRIVATE).edit().putString("pending",
+                    "{\"s\":\"" + (finish ? "finish" : running ? "run" : "pause") + "\",\"e\":" + past + ",\"at\":" + now + "}").apply();
+            MainActivity.deliver();
+            if (finish) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel("sayac", "Sayaç", NotificationManager.IMPORTANCE_DEFAULT);
         ch.setSound(null, null);
@@ -107,10 +132,12 @@ public class TimerService extends Service {
                 .setCategory(Notification.CATEGORY_STOPWATCH);
         if (running) {
             // Süreyi Android kendisi sayar.
-            b.setWhen(intent.getLongExtra("start", System.currentTimeMillis())).setShowWhen(true).setUsesChronometer(true);
+            b.setWhen(start).setShowWhen(true).setUsesChronometer(true);
         } else {
-            b.setShowWhen(false).setContentText(DateUtils.formatElapsedTime(intent.getLongExtra("elapsed", 0) / 1000));
+            b.setShowWhen(false).setContentText(DateUtils.formatElapsedTime(elapsed / 1000));
         }
+        b.addAction(button(running ? "Duraklat" : "Devam et", "toggle", 1));
+        b.addAction(button("Bitir", "finish", 2));
         // Android 16+: durum çubuğunda canlı süre
         b.getExtras().putBoolean("android.requestPromotedOngoing", true);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
@@ -118,6 +145,14 @@ public class TimerService extends Service {
         else startForeground(1, b.build());
         drawBubble();
         return START_REDELIVER_INTENT;
+    }
+
+    private Notification.Action button(String label, String action, int code) {
+        Intent i = new Intent(this, TimerService.class).setAction(action)
+                .putExtra("running", running).putExtra("start", start).putExtra("elapsed", elapsed);
+        PendingIntent p = PendingIntent.getService(this, code, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_timer), label, p).build();
     }
 
     @Override

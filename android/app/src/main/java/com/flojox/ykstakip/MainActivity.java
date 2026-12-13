@@ -1,6 +1,8 @@
 package com.flojox.ykstakip;
 
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -19,10 +21,24 @@ import android.view.WindowInsets;
 public class MainActivity extends Activity {
     static boolean visible;
     private static boolean askedOverlay;
+    private static MainActivity instance;
     private WebView web;
 
+    /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
+    static void deliver() {
+        final MainActivity a = instance;
+        if (a != null && a.web != null) a.web.post(() -> a.web.evaluateJavascript("window.applyNative&&applyNative()", null));
+    }
+
     @Override
-    protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); }
+    protected void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+
+    private boolean canPromote() {
+        return Build.VERSION.SDK_INT >= 36 && getSystemService(NotificationManager.class).canPostPromotedNotifications();
+    }
+
+    @Override
+    protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); deliver(); }
 
     @Override
     protected void onStop() { visible = false; TimerService.refresh(); super.onStop(); }
@@ -40,6 +56,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        instance = this;
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(10, 10, 13));
         web = new WebView(this);
@@ -66,7 +83,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void run(double elapsed) {
             send((long) elapsed, true);
             // Yalnızca yeni başlatırken sor, uygulama açılırken değil.
-            if (elapsed < 1000) runOnUiThread(MainActivity.this::askOverlay);
+            if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
+        }
+        @JavascriptInterface public String pending() {
+            SharedPreferences p = getSharedPreferences("sayac", MODE_PRIVATE);
+            String r = p.getString("pending", "");
+            p.edit().remove("pending").apply();
+            return r;
+        }
+        @JavascriptInterface public String status() {
+            String t = "Android " + Build.VERSION.RELEASE;
+            if (Build.VERSION.SDK_INT < 36) return t + " · canlı bildirim için Android 16 gerekiyor";
+            return t + " · canlı bildirim izni " + (canPromote() ? "açık" : "kapalı");
+        }
+        @JavascriptInterface public boolean bubble() { return TimerService.bubbleWanted(MainActivity.this); }
+        @JavascriptInterface public void toggleBubble() {
+            boolean on = !TimerService.bubbleWanted(MainActivity.this);
+            getSharedPreferences("sayac", MODE_PRIVATE).edit().putBoolean("bubble", on).apply();
+            if (on) runOnUiThread(() -> { askedOverlay = false; askOverlay(); });
+        }
+        @JavascriptInterface public void liveSettings() {
+            Intent i = new Intent(Build.VERSION.SDK_INT >= 36 && !canPromote()
+                    ? "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS" : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            try { startActivity(i); } catch (RuntimeException ignored) { }
         }
         @JavascriptInterface public void pause(double elapsed) { send((long) elapsed, false); }
         @JavascriptInterface public void stop() { stopService(new Intent(MainActivity.this, TimerService.class)); }
