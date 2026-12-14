@@ -48,6 +48,24 @@ nav{top:0;right:auto;width:220px;display:flex;flex-direction:column;gap:4px;bord
 nav button{text-align:left;padding:12px 14px;font-size:15px}
 #brand{display:block;font-weight:800;font-size:19px;padding:0 14px 14px}
 main{max-width:860px}}svg text{fill:var(--mut);font-size:11px}
+
+/* Kronometre: geniş, sade Samsung Clock benzeri düzen */
+.stopwatch{min-height:calc(100vh - 130px);display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,34%);gap:24px;align-items:center;padding:24px 4px}
+.stopwatch-main{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.stopwatch-time{font-size:clamp(54px,8vw,76px);font-weight:650;letter-spacing:1px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
+.stopwatch-sub{font-size:clamp(22px,3vw,30px);color:var(--mut);font-variant-numeric:tabular-nums}
+.stopwatch-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,4vw,44px);width:100%;max-width:880px;margin-top:clamp(90px,20vh,190px)}
+.stopwatch-btn{height:58px;border:0;border-radius:999px;background:var(--hi);display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px}
+.stopwatch-btn.primary{background:#e50914;color:#fff}
+.stopwatch-btn:disabled{opacity:.45;cursor:default}
+.stopwatch-laps{align-self:stretch;max-height:min(65vh,620px);overflow:auto;border-top:1px solid var(--line);padding:12px 8px}
+.lap-head,.lap-row{display:grid;grid-template-columns:.65fr 1fr 1fr;gap:10px;align-items:center;padding:12px 4px;font-variant-numeric:tabular-nums}
+.lap-head{color:var(--mut);font-size:13px;border-bottom:1px solid var(--line)}
+.lap-row{border-bottom:1px solid var(--line)}
+.lap-row.best{color:var(--ok)}.lap-row.worst{color:var(--bad)}
+.lap-empty{text-align:center;color:var(--mut);padding:28px 8px;font-size:14px}
+.stopwatch-save{margin-top:10px;color:var(--mut);font-size:13px}
+@media(max-width:799px){.stopwatch{min-height:auto;grid-template-columns:1fr;gap:18px;padding:28px 0}.stopwatch-controls{margin-top:clamp(70px,16vh,140px);gap:8px}.stopwatch-btn{height:54px;font-size:14px;padding:6px}.stopwatch-laps{max-height:38vh;padding:8px 2px}.stopwatch-time{font-size:clamp(48px,13vw,68px)}}
 </style>
 <div id="top"></div>
 <main id="app"></main>
@@ -135,10 +153,26 @@ return `<h1><span>Çalışma planı</span></h1>${nextCard()}<div class="row"><di
 ${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini buraya kopyala')}${btn('wipe',confirmId==='wipe'?'Tüm görevleriyle silinecek, onaylamak için tekrar dokun':'Programı tamamen sil','',confirmId==='wipe'?'p':'')}`},
 konu(){const sb=subjects(),lab=['Başlamadım','Çalışıyorum','Bitti'];
 return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
-sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m));
-return `<h1><span>Sayaç</span></h1><div class="card" style="text-align:center"><div class="big" id="clock" style="font-size:56px">00:00</div><div class="mut">${T?(T.from?'Çalışıyor':'Duraklatıldı'):'Başlat, süre sıfırdan saysın'}</div>
-<div class="row" style="justify-content:center">${T?btn('pause',T.from?'Duraklat':'Devam et')+btn('stop','Bitir ve kaydet','','p')+btn('cancel','Vazgeç'):btn('start','Başlat','','p')}</div></div>
-${window.Android&&Android.status?`<div class="card"><h3>Üstte görünme</h3><div class="mut">${esc(Android.status())}</div>${btn('live','Bildirim ayarlarını aç')}${btn('bubble','Yüzen saat: '+(Android.bubble()?'açık':'kapalı'))}</div>`:''}${lockCard()}<h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
+sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m)),laps=T&&Array.isArray(T.laps)?T.laps:[];
+const rows=[...laps].reverse(),best=laps.length?Math.min(...laps.map(x=>x.split)):0,worst=laps.length?Math.max(...laps.map(x=>x.split)):0;
+return `<h1><span>Kronometre</span></h1>
+<div class="stopwatch">
+<section class="stopwatch-main">
+<div class="stopwatch-time" id="clock">00 : 00,00</div>
+<div class="stopwatch-sub" id="lapClock">${T&&laps.length?stopwatchText(Math.max(0,elapsed()-(laps[0].total||0))):' '}</div>
+<div class="stopwatch-controls">
+${T&&T.from?btn('lap','◴　Tur','','stopwatch-btn'):btn('lap','◴　Tur','','stopwatch-btn')}
+${T&&T.from?btn('pause','Ⅱ　Dur','','stopwatch-btn primary'):btn('pause','▶　Devam','','stopwatch-btn primary')}
+${btn('resetWatch','↻　Sıfırla','','stopwatch-btn')}
+</div>
+<div class="stopwatch-save">${T?'Kronometre çalışması henüz çalışma süresine eklenmedi.':'Başlatmak için Tur değil, Devam düğmesine bas.'}
+${T?btn('stop','Çalışma süresini kaydet','','x'):''}</div>
+</section>
+<aside class="stopwatch-laps" aria-label="Tur süreleri">
+${laps.length?`<div class="lap-head"><span>Tur</span><span>Tur süreleri</span><span>Toplam süre</span></div>${rows.map((x,i)=>`<div class="lap-row ${x.split===best?'best':x.split===worst?'worst':''}"><span>${String(x.n).padStart(2,'0')}</span><span>${stopwatchText(x.split)}</span><span>${stopwatchText(x.total)}</span></div>`).join('')}`:'<div class="lap-empty">Tur süreleri burada görünecek.</div>'}
+</aside></div>
+${window.Android&&Android.status?`<div class="card"><h3>Üstte görünme</h3><div class="mut">${esc(Android.status())}</div>${btn('live','Bildirim ayarlarını aç')}${btn('bubble','Yüzen saat: '+(Android.bubble()?'açık':'kapalı'))}</div>`:''}${lockCard()}
+<h2>Bugün çalışılan: ${dur(mins(today()))}</h2>${logs.map(l=>`<div class="card"><div class="row"><div class="grow">${esc(l.s)} <span class="mut">${dur(n(l.m))}</span></div>${del('dLog',l.id)}</div></div>`).join('')}`},
 deneme(){const kind=V.kind||'TYT',parts=EXAMS[kind];
 const list=[...S.exams].sort((a,b)=>String(b.d).localeCompare(a.d));
 const chart=k=>{const a=list.filter(e=>e.kind===k).reverse().slice(-10);if(a.length<2)return'';const max=k==='TYT'?120:80,x=i=>30+i*(290/(a.length-1)),y=v=>110-Math.max(0,v)/max*95;return `<div class="card"><h3>${k} net grafiği</h3><svg viewBox="0 0 340 130" role="img" aria-label="${k} net grafiği">${[0,max/2,max].map(v=>`<line x1="28" x2="325" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v)+4}">${v}</text>`).join('')}<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${a.map((e,i)=>x(i)+','+y(net(e))).join(' ')}"/>${a.map((e,i)=>`<circle cx="${x(i)}" cy="${y(net(e))}" r="3.5" fill="var(--acc)"/>`).join('')}<text x="30" y="126">${fmt(a[0].d)}</text><text x="320" y="126" text-anchor="end">${fmt(a[a.length-1].d)}</text></svg></div>`};
@@ -161,8 +195,10 @@ const TABS=[['bugun','Bugün'],['program','Program'],['konu','Konular'],['sayac'
 const $=s=>document.querySelector(s);
 function render(){theme();$('#app').innerHTML=(saveOk?'':'<div class="card" style="color:var(--bad)">Kayıt yapılamıyor. Gizli sekmede olabilirsin.</div>')+(msg?`<div class="card" role="status">${esc(msg)}</div>`:'')+V[tab]();$('#nav').innerHTML='<div id="brand">YKS Takip</div>'+TABS.map(([k,l])=>`<button type="button" data-tab="${k}" ${k===tab?'aria-current="page"':''}>${l}</button>`).join('');tick()}
 const elapsed=()=>{const T=S.timer;return T?T.acc+(T.from?Date.now()-T.from:0):0};
+const stopwatchText=ms=>{const cs=Math.floor(ms/10)%100,s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor(m/60),p=x=>String(x).padStart(2,'0');return (h?p(h)+':':'')+p(m%60)+' : '+p(s%60)+','+p(cs)};
+
 function finish(){const m=Math.round(elapsed()/6e4);if(m)S.logs.push({id:uid(),d:today(),s:'Çalışma',m});S.timer=null;msg=m?m+' dakika kaydedildi.':'1 dakikadan kısa, kaydedilmedi.'}
-const clockText=()=>{const s=Math.floor(elapsed()/1000),h=Math.floor(s/3600),p=x=>String(x).padStart(2,'0');return (h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60)};
+const clockText=()=>stopwatchText(elapsed());
 // Android uygulamasında bildirim çubuğundaki kronometre
 function native(){if(!window.Android)return;const T=S.timer;if(!T)Android.stop();else if(T.from)Android.run(elapsed());else Android.pause(elapsed())}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -188,7 +224,7 @@ msg=Android.lock(d.getTime())?'Kilit açıldı: '+hm(d)+"'e kadar.":'Kilit en fa
 function nativeResume(){if(tab==='sayac')render()}
 function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · YKS Takip':'YKS Takip';if(!T||tab==='sayac'){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+(T.from?'':' (duraklatıldı)')}
 function tick(){if(lockShown&&Date.now()>lockShown){lockShown=0;if(tab==='sayac')render()}const el=$('#clock');topBar();if(el)el.textContent=clockText()}
-setInterval(tick,500);
+setInterval(tick,50);
 const act={
 ask:v=>confirmId=v,dTask:v=>S.tasks=S.tasks.filter(t=>t.id!==v),dLog:v=>S.logs=S.logs.filter(t=>t.id!==v),dExam:v=>S.exams=S.exams.filter(t=>t.id!==v),dWrong:v=>S.wrong=S.wrong.filter(t=>t.id!==v),
 dTopic:v=>{S.hidden[v]=1;delete S.status[v];delete S.doneAt[v]},
@@ -201,8 +237,11 @@ early:()=>{if(!early){early=Date.now();return}if(Date.now()-early<6e4){msg=Math.
 st:v=>{const s=((S.status[v]||0)+1)%3;S.status[v]=s;if(s===2){S.doneAt[v]=today();S.reviewed[v]=0}else delete S.doneAt[v]},
 rev:v=>{S.reviewed[v]=n(S.reviewed[v])+1;S.doneAt[v]=today()},
 copy:()=>{let c=0;const days=DAYS(S.start,S.end);for(const d of days)for(const t of S.tasks.filter(x=>x.d===add(d,-7)))if(!S.tasks.some(x=>x.d===d&&x.s===t.s&&x.topic===t.topic&&x.type===t.type)){S.tasks.push({...t,id:uid(),d,done:false});c++}msg=c?c+' görev kopyalandı.':'Kopyalanacak görev yok.'},
-start:()=>{S.timer={from:Date.now(),acc:0};native()},
-pause:()=>{const T=S.timer;if(T.from){T.acc=elapsed();T.from=0}else T.from=Date.now();native()},stop:()=>{finish();native()},cancel:()=>{S.timer=null;native()},
+start:()=>{S.timer={from:Date.now(),acc:0,laps:[]};native()},
+pause:()=>{const T=S.timer;if(!T)return;if(T.from){T.acc=elapsed();T.from=0}else T.from=Date.now();native()},
+lap:()=>{const T=S.timer;if(!T||!T.from)return;const total=elapsed(),prev=T.laps&&T.laps.length?T.laps[0].total:0;T.laps=T.laps||[];T.laps.unshift({n:T.laps.length+1,split:total-prev,total});save();render()},
+resetWatch:()=>{S.timer=null;native();msg='Kronometre sıfırlandı.'},
+stop:()=>{finish();native()},cancel:()=>{S.timer=null;native()},
 wipe:()=>{if(confirmId!=='wipe'){confirmId='wipe';return}S.tasks=S.tasks.filter(t=>t.d<S.start||t.d>S.end);S.start=S.end='';editing=picking=false;msg='Program silindi.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a],button[data-tab]');if(!b)return;
 if(b.dataset.tab){tab=b.dataset.tab;editing=false;msg=confirmId='';render();scrollTo(0,0);return}
