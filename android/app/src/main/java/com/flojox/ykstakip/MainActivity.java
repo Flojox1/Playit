@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); deliver();
-        if (Lock.until(this) > System.currentTimeMillis()) LockService.start(this);
+        if (Lock.wanted(this)) LockService.start(this);
         if (web != null) web.post(() -> web.evaluateJavascript("window.nativeResume&&nativeResume()", null));
     }
 
@@ -97,7 +97,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void unlock() {
             Lock.clear(MainActivity.this);
-            stopService(new Intent(MainActivity.this, LockService.class));
+            if (!Lock.wanted(MainActivity.this)) stopService(new Intent(MainActivity.this, LockService.class));
+        }
+        @JavascriptInterface public void setGoal(int minutes) {
+            Lock.setGoal(MainActivity.this, minutes);
+            if (Lock.wanted(MainActivity.this)) LockService.start(MainActivity.this);
+            else stopService(new Intent(MainActivity.this, LockService.class));
+        }
+        @JavascriptInterface public void progress(double saved, double from, double acc) {
+            Lock.progress(MainActivity.this, (long) saved, (long) from, (long) acc);
         }
         @JavascriptInterface public void askUsage() { open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
         @JavascriptInterface public void askDraw() {

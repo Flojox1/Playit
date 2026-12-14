@@ -111,6 +111,7 @@ public class TimerService extends Service {
             // Uygulama kapalıysa bir sonraki açılışta işlenir.
             getSharedPreferences("sayac", MODE_PRIVATE).edit().putString("pending",
                     "{\"s\":\"" + (finish ? "finish" : running ? "run" : "pause") + "\",\"e\":" + past + ",\"at\":" + now + "}").apply();
+            Lock.timer(this, finish ? "finish" : running ? "run" : "pause", past);
             MainActivity.deliver();
             if (finish) {
                 stopForeground(STOP_FOREGROUND_REMOVE);

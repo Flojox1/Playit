@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.Gravity;
@@ -35,6 +36,7 @@ public class LockService extends Service {
     private String front = "";
     private long since;
     private Set<String> blocked;
+    private String shownText = "";
 
     static void start(Context c) {
         try { c.startForegroundService(new Intent(c, LockService.class)); } catch (RuntimeException ignored) { }
@@ -44,14 +46,18 @@ public class LockService extends Service {
         @Override
         public void run() {
             long now = System.currentTimeMillis();
-            if (now >= Lock.until(LockService.this)) { Lock.clear(LockService.this); stopSelf(); return; }
+            if (!Lock.wanted(LockService.this)) { Lock.clear(LockService.this); stopSelf(); return; }
+            boolean screen = getSystemService(PowerManager.class).isInteractive();
+            boolean locked = Lock.timeOpen(LockService.this) || Lock.goalOpen(LockService.this);
+            String text = text();
+            if (!text.equals(shownText)) getSystemService(NotificationManager.class).notify(2, notification());
             UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(since, now);
             UsageEvents.Event e = new UsageEvents.Event();
             while (events != null && events.getNextEvent(e))
                 if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) front = e.getPackageName();
             since = now - 1000;
-            if (blocked.contains(front)) show(); else hide();
-            handler.postDelayed(this, 700);
+            if (locked && screen && blocked.contains(front)) show(); else hide();
+            handler.postDelayed(this, screen ? 700 : 5000);
         }
     };
 
@@ -59,14 +65,7 @@ public class LockService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationChannel ch = new NotificationChannel("kilit", "Odak kilidi", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
-        PendingIntent open = PendingIntent.getActivity(this, 10, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "kilit")
-                .setSmallIcon(R.drawable.ic_timer)
-                .setContentTitle("Odak kilidi açık")
-                .setContentText(end() + "'e kadar")
-                .setContentIntent(open)
-                .setOngoing(true)
-                .build();
+        Notification n = notification();
         if (Build.VERSION.SDK_INT >= 34) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(2, n);
         blocked = Lock.blocked(this);
@@ -74,6 +73,25 @@ public class LockService extends Service {
         handler.removeCallbacks(check);
         handler.post(check);
         return START_STICKY;
+    }
+
+    private String text() {
+        if (Lock.timeOpen(this)) return end() + "'e kadar kilitli";
+        if (Lock.goalOpen(this)) return "Bugün " + Lock.studied(this) / 60000 + " / " + Lock.goal(this) + " dk çalışıldı";
+        return "Bugünkü hedef tamam";
+    }
+
+    private Notification notification() {
+        shownText = text();
+        PendingIntent open = PendingIntent.getActivity(this, 10, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, "kilit")
+                .setSmallIcon(R.drawable.ic_timer)
+                .setContentTitle("Odak kilidi")
+                .setContentText(shownText)
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .build();
     }
 
     private String end() { return DateFormat.getTimeFormat(this).format(new Date(Lock.until(this))); }
@@ -86,7 +104,8 @@ public class LockService extends Service {
         box.setBackgroundColor(Color.rgb(10, 10, 13));
         box.setClickable(true);
         TextView t = new TextView(this);
-        t.setText("Ders zamanı\n\nBu uygulama " + end() + "'e kadar kilitli.");
+        t.setText("Ders zamanı\n\n" + (Lock.timeOpen(this) ? "Bu uygulama " + end() + "'e kadar kilitli."
+                : "Açmak için bugün " + Math.max(1, Lock.goal(this) - Lock.studied(this) / 60000) + " dakika daha çalış."));
         t.setTextColor(Color.WHITE);
         t.setTextSize(22);
         t.setGravity(Gravity.CENTER);
@@ -100,6 +119,14 @@ public class LockService extends Service {
             hide();
         });
         box.addView(home, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        Button study = new Button(this);
+        study.setText("Sayacı aç");
+        study.setOnClickListener(v -> {
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            front = "";
+            hide();
+        });
+        box.addView(study, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,

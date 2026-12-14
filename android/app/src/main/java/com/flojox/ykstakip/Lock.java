@@ -14,7 +14,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -27,6 +31,40 @@ final class Lock {
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }
+    static int goal(Context c) { return prefs(c).getInt("goal", 0); }
+    static void setGoal(Context c, int minutes) { prefs(c).edit().putInt("goal", Math.max(0, Math.min(720, minutes))).apply(); }
+
+    private static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
+
+    /** Bugün kaydedilen süre ile çalışan sayacın durumu. from = 0 ise sayaç duruyor. */
+    static void progress(Context c, long saved, long from, long acc) {
+        prefs(c).edit().putString("day", today()).putLong("saved", saved).putLong("from", from).putLong("acc", acc).apply();
+    }
+
+    private static long savedToday(Context c) { return today().equals(prefs(c).getString("day", "")) ? prefs(c).getLong("saved", 0) : 0; }
+
+    /** Bildirimdeki düğmeler, uygulama kapalıyken de süreyi güncel tutar. */
+    static void timer(Context c, String state, long elapsed) {
+        long now = System.currentTimeMillis();
+        if (state.equals("finish")) progress(c, savedToday(c) + elapsed, 0, 0);
+        else progress(c, savedToday(c), state.equals("run") ? now : 0, elapsed);
+    }
+
+    static long studied(Context c) {
+        long from = prefs(c).getLong("from", 0), acc = prefs(c).getLong("acc", 0);
+        long running = acc + (from > 0 ? System.currentTimeMillis() - from : 0);
+        Calendar midnight = Calendar.getInstance();
+        midnight.set(Calendar.HOUR_OF_DAY, 0);
+        midnight.set(Calendar.MINUTE, 0);
+        midnight.set(Calendar.SECOND, 0);
+        // Geceyi aşan sayaçtan yalnızca bugüne düşen kısım sayılır.
+        running = Math.max(0, Math.min(running, System.currentTimeMillis() - midnight.getTimeInMillis()));
+        return savedToday(c) + running;
+    }
+
+    static boolean goalOpen(Context c) { return goal(c) > 0 && studied(c) < goal(c) * 60000L; }
+    static boolean timeOpen(Context c) { return until(c) > System.currentTimeMillis(); }
+    static boolean wanted(Context c) { return timeOpen(c) || goal(c) > 0; }
 
     static boolean set(Context c, long until) {
         long left = until - System.currentTimeMillis();
@@ -36,10 +74,10 @@ final class Lock {
     }
 
     static void setBlocked(Context c, String json) {
-        if (until(c) > System.currentTimeMillis()) return; // kilit açıkken liste değişmez
         try {
             JSONArray a = new JSONArray(json);
-            Set<String> s = new HashSet<>();
+            // Kilit açıkken uygulama eklenebilir ama çıkarılamaz.
+            Set<String> s = timeOpen(c) || goalOpen(c) ? blocked(c) : new HashSet<>();
             for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
             prefs(c).edit().putStringSet("apps", s).apply();
         } catch (JSONException ignored) { }
@@ -54,7 +92,8 @@ final class Lock {
     /** Ana ekran, ayarlar, telefon ve bu uygulama hiçbir zaman engellenmez. */
     private static Set<String> safe(Context c) {
         Set<String> s = new HashSet<>();
-        s.add(c.getPackageName());
+        s.add("com.flojox.ykstakip");
+        s.add("com.flojox.ykstakip.deneme");
         s.add("com.android.settings");
         for (Intent i : new Intent[]{new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), new Intent(Intent.ACTION_DIAL)})
             for (ResolveInfo r : c.getPackageManager().queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY))
@@ -77,7 +116,7 @@ final class Lock {
                 byName.put(n + " " + p, new JSONObject().put("p", p).put("n", n).put("on", chosen.contains(p)));
             }
             return new JSONObject().put("usage", usageAllowed(c)).put("draw", Settings.canDrawOverlays(c))
-                    .put("until", until(c)).put("apps", new JSONArray(byName.values())).toString();
+                    .put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
         } catch (JSONException e) {
             return "null";
         }
