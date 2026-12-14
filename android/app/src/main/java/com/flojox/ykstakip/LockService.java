@@ -49,6 +49,8 @@ public class LockService extends Service {
             if (!Lock.wanted(LockService.this)) { Lock.clear(LockService.this); stopSelf(); return; }
             boolean screen = getSystemService(PowerManager.class).isInteractive();
             boolean locked = Lock.timeOpen(LockService.this) || Lock.goalOpen(LockService.this);
+            // Kullanıcı kilit sürerken yeni uygulama eklediyse listeyi gecikmeden yenile.
+            blocked = Lock.blocked(LockService.this);
             String text = text();
             if (!text.equals(shownText)) getSystemService(NotificationManager.class).notify(2, notification());
             UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(since, now);
