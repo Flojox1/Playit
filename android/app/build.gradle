@@ -8,7 +8,16 @@ android {
         targetSdk 36
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
         versionName '0.1'
+        manifestPlaceholders = [appName: 'YKS Takip', appIcon: '@drawable/icon']
     }
     // Test anahtarı. Release öncesinde gizli bir anahtarla değiştirilecek.
     signingConfigs { debug { storeFile file('../test.keystore'); storePassword 'android'; keyAlias 'test'; keyPassword 'android' } }
+    // Deneme sürümü: ayrı bir uygulama olarak yanına kurulur.
+    buildTypes {
+        deneme {
+            initWith debug
+            applicationIdSuffix '.deneme'
+            manifestPlaceholders = [appName: 'YKS Takip Deneme', appIcon: '@drawable/icon_deneme']
+        }
+    }
 }
