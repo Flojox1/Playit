@@ -38,7 +38,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); deliver(); }
+    protected void onStart() { super.onStart(); visible = true; TimerService.refresh(); deliver();
+        if (Lock.until(this) > System.currentTimeMillis()) LockService.start(this);
+        if (web != null) web.post(() -> web.evaluateJavascript("window.nativeResume&&nativeResume()", null));
+    }
 
     @Override
     protected void onStop() { visible = false; TimerService.refresh(); super.onStop(); }
@@ -85,6 +88,25 @@ public class MainActivity extends Activity {
             // Yalnızca yeni başlatırken sor, uygulama açılırken değil.
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
+        @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
+        @JavascriptInterface public void setBlocked(String json) { Lock.setBlocked(MainActivity.this, json); }
+        @JavascriptInterface public boolean lock(double until) {
+            boolean ok = Lock.set(MainActivity.this, (long) until);
+            if (ok) LockService.start(MainActivity.this);
+            return ok;
+        }
+        @JavascriptInterface public void unlock() {
+            Lock.clear(MainActivity.this);
+            stopService(new Intent(MainActivity.this, LockService.class));
+        }
+        @JavascriptInterface public void askUsage() { open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+        @JavascriptInterface public void askDraw() {
+            open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        }
+        @JavascriptInterface public void appInfo() {
+            open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
+        private void open(Intent i) { try { startActivity(i); } catch (RuntimeException ignored) { } }
         @JavascriptInterface public String pending() {
             SharedPreferences p = getSharedPreferences("sayac", MODE_PRIVATE);
             String r = p.getString("pending", "");
