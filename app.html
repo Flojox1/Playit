@@ -154,18 +154,18 @@ ${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini b
 konu(){const sb=subjects(),lab=['Başlamadım','Çalışıyorum','Bitti'];
 return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
 sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m)),laps=T&&Array.isArray(T.laps)?T.laps:[];
-const rows=[...laps].reverse(),best=laps.length?Math.min(...laps.map(x=>x.split)):0,worst=laps.length?Math.max(...laps.map(x=>x.split)):0;
+const rows=laps,best=laps.length?Math.min(...laps.map(x=>x.split)):0,worst=laps.length?Math.max(...laps.map(x=>x.split)):0;
 return `<h1><span>Kronometre</span></h1>
 <div class="stopwatch">
 <section class="stopwatch-main">
 <div class="stopwatch-time" id="clock">00 : 00,00</div>
 <div class="stopwatch-sub" id="lapClock">${T&&laps.length?stopwatchText(Math.max(0,elapsed()-(laps[0].total||0))):' '}</div>
 <div class="stopwatch-controls">
-${T&&T.from?btn('lap','◴　Tur','','stopwatch-btn'):btn('lap','◴　Tur','','stopwatch-btn')}
-${T&&T.from?btn('pause','Ⅱ　Dur','','stopwatch-btn primary'):btn('pause','▶　Devam','','stopwatch-btn primary')}
+${T&&T.from?btn('lap','◴　Tur','','stopwatch-btn'):'<button class="stopwatch-btn" disabled>◴　Tur</button>'}
+${!T?btn('start','▶　Başlat','','stopwatch-btn primary'):T.from?btn('pause','Ⅱ　Dur','','stopwatch-btn primary'):btn('pause','▶　Devam','','stopwatch-btn primary')}
 ${btn('resetWatch','↻　Sıfırla','','stopwatch-btn')}
 </div>
-<div class="stopwatch-save">${T?'Kronometre çalışması henüz çalışma süresine eklenmedi.':'Başlatmak için Tur değil, Devam düğmesine bas.'}
+<div class="stopwatch-save">${T?'Kronometre çalışması henüz çalışma süresine eklenmedi.':'Kronometreyi başlat, turları kaydet ve çalışmanı istediğinde kaydet.'}
 ${T?btn('stop','Çalışma süresini kaydet','','x'):''}</div>
 </section>
 <aside class="stopwatch-laps" aria-label="Tur süreleri">
@@ -223,7 +223,7 @@ const [h,m]=lockEnd.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);if(d
 msg=Android.lock(d.getTime())?'Kilit açıldı: '+hm(d)+"'e kadar.":'Kilit en fazla 12 saat olabilir.'}
 function nativeResume(){if(tab==='sayac')render()}
 function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · YKS Takip':'YKS Takip';if(!T||tab==='sayac'){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+(T.from?'':' (duraklatıldı)')}
-function tick(){if(lockShown&&Date.now()>lockShown){lockShown=0;if(tab==='sayac')render()}const el=$('#clock');topBar();if(el)el.textContent=clockText()}
+function tick(){if(lockShown&&Date.now()>lockShown){lockShown=0;if(tab==='sayac')render()}const el=$('#clock');topBar();if(el)el.textContent=clockText();const lapEl=$('#lapClock');if(lapEl){const T=S.timer,laps=T&&T.laps||[],base=laps.length?laps[0].total:0;lapEl.textContent=T?stopwatchText(Math.max(0,elapsed()-base)):' '} }
 setInterval(tick,50);
 const act={
 ask:v=>confirmId=v,dTask:v=>S.tasks=S.tasks.filter(t=>t.id!==v),dLog:v=>S.logs=S.logs.filter(t=>t.id!==v),dExam:v=>S.exams=S.exams.filter(t=>t.id!==v),dWrong:v=>S.wrong=S.wrong.filter(t=>t.id!==v),
