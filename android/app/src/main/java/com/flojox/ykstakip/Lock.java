@@ -64,7 +64,7 @@ final class Lock {
 
     static boolean goalOpen(Context c) { return goal(c) > 0 && studied(c) < goal(c) * 60000L; }
     static boolean timeOpen(Context c) { return until(c) > System.currentTimeMillis(); }
-    static boolean wanted(Context c) { return timeOpen(c) || goal(c) > 0; }
+    static boolean wanted(Context c) { return timeOpen(c) || goalOpen(c); }
 
     static boolean set(Context c, long until) {
         long left = until - System.currentTimeMillis();
