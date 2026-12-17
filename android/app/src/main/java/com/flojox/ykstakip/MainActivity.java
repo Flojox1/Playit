@@ -95,10 +95,11 @@ public class MainActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setHint("Engelleme şifresi");
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        input.setPadding(pad, pad / 2, pad, pad / 2);
         new AlertDialog.Builder(this)
             .setTitle("Kilidi kapat")
             .setMessage("Erken kapatmak için şifreni gir.")
-            .setView(input, pad, 0, pad, 0)
+            .setView(input)
             .setNegativeButton("Vazgeç", (d, w) -> {})
             .setPositiveButton("Kilidi kapat", (d, w) -> {
                 if (Lock.verifyPassword(this, input.getText().toString())) {
