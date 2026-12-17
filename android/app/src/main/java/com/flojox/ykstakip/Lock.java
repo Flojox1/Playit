@@ -85,15 +85,20 @@ final class Lock {
     }
 
     static long studied(Context c) {
-        long from = prefs(c).getLong("from", 0), acc = prefs(c).getLong("acc", 0);
+        SharedPreferences p = prefs(c);
+        // Gün değiştiğinde bir önceki günün birikmiş süresini sıfırla.
+        // Sayaç gece boyunca çalışıyorsa from korunur; böylece yalnızca gece yarısından sonrası sayılır.
+        if (!today().equals(p.getString("day", ""))) {
+            p.edit().putString("day", today()).putLong("saved", 0).putLong("acc", 0).apply();
+        }
+        long from = p.getLong("from", 0), acc = p.getLong("acc", 0);
         long running = acc + (from > 0 ? System.currentTimeMillis() - from : 0);
         Calendar midnight = Calendar.getInstance();
         midnight.set(Calendar.HOUR_OF_DAY, 0);
         midnight.set(Calendar.MINUTE, 0);
         midnight.set(Calendar.SECOND, 0);
-        // Geceyi aşan sayaçtan yalnızca bugüne düşen kısım sayılır.
-        running = Math.max(0, Math.min(running, System.currentTimeMillis() - midnight.getTimeInMillis()));
-        return savedToday(c) + running;
+        if (from > 0) running = acc + Math.max(0, System.currentTimeMillis() - Math.max(from, midnight.getTimeInMillis()));
+        return savedToday(c) + Math.max(0, running);
     }
 
     static boolean goalOpen(Context c) { return goal(c) > 0 && studied(c) < goal(c) * 60000L; }
