@@ -273,7 +273,7 @@ for(const x of on)S.tasks.push({id:uid(),d:x,s:d.s,topic:d.topic.trim(),type:d.t
 if(k==='quick'){S.logs.push({id:uid(),d:today(),s:d.s,q:n(d.q),m:0})}
 if(k==='topic'){const s=f.dataset.s,t=d.t.trim();if(!t)return;delete S.hidden[s+'|'+t];if(!subjects()[s].includes(t))(S.custom[s]=S.custom[s]||[]).push(t)}
 if(k==='wrong')S.wrong.unshift({id:uid(),d:today(),s:d.s,note:d.note.trim(),ok:false});
-if(k==='lockPassword'){const ok=window.Android&&window.Android.hasPassword&&Android.hasPassword()?Android.changePassword(d.currentPassword||'',d.newPassword):Android&&Android.setPassword&&Android.setPassword(d.newPassword);msg=ok?'Engelleme şifresi kaydedildi.':'Şifre kaydedilemedi. Mevcut şifreyi kontrol et; yeni şifre en az 4 karakter olmalı.';}
+if(k==='lockPassword'){const ok=window.Android&&window.Android.hasPassword&&Android.hasPassword()?Android.changePassword(d.currentPassword||'',d.newPassword):window.Android&&window.Android.setPassword&&window.Android.setPassword(d.newPassword);msg=ok?'Engelleme şifresi kaydedildi.':'Şifre kaydedilemedi. Mevcut şifreyi kontrol et; yeni şifre en az 4 karakter olmalı.';}
 if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind].map(([p,max],i)=>({p,c:n(d['c'+i]),w:n(d['w'+i]),max}));
 const bad=parts.find(p=>p.c+p.w>p.max);if(bad||!parts.some(p=>p.c+p.w)){let m=$('#err');if(!m){m=document.createElement('div');m.id='err';m.style.color='var(--bad)';f.append(m)}m.textContent=bad?bad.p+': doğru + yanlış '+bad.max+' sayısını geçemez.':'En az bir derse doğru veya yanlış sayısı gir.';return}
 S.exams.push({id:uid(),kind,name:d.name.trim(),d:d.d,parts})}
