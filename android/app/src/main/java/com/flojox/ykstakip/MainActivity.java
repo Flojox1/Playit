@@ -19,7 +19,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 
 public class MainActivity extends Activity {
     static boolean visible;
@@ -35,6 +37,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+
+    /** Sistem çubukları sayfanın temasıyla aynı görünsün. */
+    private void bars(boolean light) {
+        ((View) web.getParent()).setBackgroundColor(light ? Color.rgb(241, 241, 243) : Color.BLACK);
+        if (Build.VERSION.SDK_INT >= 30) {
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(light ? mask : 0, mask);
+        }
+    }
 
     private boolean canPromote() {
         return Build.VERSION.SDK_INT >= 36 && getSystemService(NotificationManager.class).canPostPromotedNotifications();
@@ -151,6 +162,7 @@ public class MainActivity extends Activity {
             open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
         }
         private void open(Intent i) { try { startActivity(i); } catch (RuntimeException ignored) { } }
+        @JavascriptInterface public void theme(boolean light) { runOnUiThread(() -> bars(light)); }
         @JavascriptInterface public String pending() {
             SharedPreferences p = getSharedPreferences("sayac", MODE_PRIVATE);
             String r = p.getString("pending", "");
