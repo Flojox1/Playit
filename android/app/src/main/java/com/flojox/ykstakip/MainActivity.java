@@ -1,6 +1,9 @@
 package com.flojox.ykstakip;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.widget.EditText;
 import android.app.NotificationManager;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -82,6 +85,33 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
     }
 
+    private void showUnlockDialog() {
+        if (isFinishing() || !Lock.hasPassword(this)) {
+            Toast.makeText(this, "Önce engelleme şifresi belirle.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("Engelleme şifresi");
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        new AlertDialog.Builder(this)
+            .setTitle("Kilidi kapat")
+            .setMessage("Erken kapatmak için şifreni gir.")
+            .setView(input, pad, 0, pad, 0)
+            .setNegativeButton("Vazgeç", (d, w) -> {})
+            .setPositiveButton("Kilidi kapat", (d, w) -> {
+                if (Lock.verifyPassword(this, input.getText().toString())) {
+                    Lock.clear(this);
+                    Lock.setGoal(this, 0);
+                    stopService(new Intent(this, LockService.class));
+                    Toast.makeText(this, "Engelleme kapatıldı.", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Şifre yanlış. Engelleme devam ediyor.", Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+
     private class Bridge {
         @JavascriptInterface public void run(double elapsed) {
             send((long) elapsed, true);
@@ -89,6 +119,11 @@ public class MainActivity extends Activity {
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
         @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
+        @JavascriptInterface public boolean hasPassword() { return Lock.hasPassword(MainActivity.this); }
+        @JavascriptInterface public boolean setPassword(String password) { return Lock.setPassword(MainActivity.this, password); }
+        @JavascriptInterface public boolean changePassword(String current, String next) { return Lock.changePassword(MainActivity.this, current, next); }
+        @JavascriptInterface public void requestUnlock() { runOnUiThread(MainActivity.this::showUnlockDialog); }
+
         @JavascriptInterface public void setBlocked(String json) { Lock.setBlocked(MainActivity.this, json); }
         @JavascriptInterface public boolean lock(double until) {
             boolean ok = Lock.set(MainActivity.this, (long) until);
