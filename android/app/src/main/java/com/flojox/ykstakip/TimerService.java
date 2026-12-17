@@ -29,13 +29,13 @@ public class TimerService extends Service {
     private long start, elapsed;
 
     static boolean bubbleWanted(Context c) {
-        // Android 16+ canlı bildirim gösterebildiği için yüzen saat orada varsayılan olarak kapalı.
+        // Android 16+ can show the timer as a system Live Update, so the overlay is off by default.
         return c.getSharedPreferences("sayac", MODE_PRIVATE).getBoolean("bubble", Build.VERSION.SDK_INT < 36);
     }
 
     static void refresh() { if (instance != null) instance.drawBubble(); }
 
-    /** Uygulama ekranda değilken üstte sayan küçük saat. */
+    /** Optional floating timer shown over other apps. */
     private void drawBubble() {
         WindowManager wm = getSystemService(WindowManager.class);
         if (MainActivity.visible || !bubbleWanted(this) || !Settings.canDrawOverlays(this)) { removeBubble(); return; }
@@ -55,7 +55,6 @@ public class TimerService extends Service {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             float[] down = new float[4];
-            // Sürükleyerek taşınır, dokununca uygulama açılır.
             c.setOnTouchListener((v, e) -> {
                 if (e.getAction() == MotionEvent.ACTION_DOWN) {
                     down[0] = e.getRawX(); down[1] = e.getRawY(); down[2] = p.x; down[3] = p.y;
@@ -108,7 +107,6 @@ public class TimerService extends Service {
             running = !finish && !running;
             elapsed = past;
             start = now - past;
-            // Uygulama kapalıysa bir sonraki açılışta işlenir.
             getSharedPreferences("sayac", MODE_PRIVATE).edit().putString("pending",
                     "{\"s\":\"" + (finish ? "finish" : running ? "run" : "pause") + "\",\"e\":" + past + ",\"at\":" + now + "}").apply();
             Lock.timer(this, finish ? "finish" : running ? "run" : "pause", past);
@@ -119,11 +117,14 @@ public class TimerService extends Service {
                 return START_NOT_STICKY;
             }
         }
+
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel("sayac", "Sayaç", NotificationManager.IMPORTANCE_DEFAULT);
         ch.setSound(null, null);
         nm.createNotificationChannel(ch);
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = new Notification.Builder(this, "sayac")
                 .setSmallIcon(R.drawable.ic_timer)
                 .setContentTitle(running ? "Ders çalışıyorsun" : "Duraklatıldı")
@@ -131,21 +132,33 @@ public class TimerService extends Service {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_STOPWATCH);
+
         if (running) {
-            // Süreyi Android kendisi sayar.
+            // Android renders and advances the elapsed time itself, including in the Live Update chip.
             b.setWhen(start).setShowWhen(true).setUsesChronometer(true);
         } else {
             b.setShowWhen(false).setContentText(DateUtils.formatElapsedTime(elapsed / 1000));
         }
+
         b.addAction(button(running ? "Duraklat" : "Devam et", "toggle", 1));
         b.addAction(button("Bitir", "finish", 2));
-        // Android 16+: Live Update olarak durum çubuğunda kronometre çipi iste.
-        // Chronometer, bildirim panelini açmadan üst durum çubuğundaki çipte akar.
-        if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true);
-        else b.getExtras().putBoolean("android.requestPromotedOngoing", true);
-        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(1, b.build());
+
+        // Use the documented Live Update extra instead of the API 36.1 Builder method.
+        // This keeps the project buildable with compileSdk 36 while requesting promotion on Android 16.
+        // A paused timer is deliberately not promoted: Live Updates are for active, ongoing work.
+        if (Build.VERSION.SDK_INT >= 36) {
+            b.getExtras().putBoolean("android.requestPromotedOngoing", running);
+        }
+
+        if (Build.VERSION.SDK_INT >= 31) {
+            b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
+        Notification notification = b.build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(1, notification);
+        }
         drawBubble();
         return START_REDELIVER_INTENT;
     }
