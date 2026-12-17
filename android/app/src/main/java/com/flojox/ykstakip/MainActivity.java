@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void liveSettings() {
             Intent i = new Intent(Build.VERSION.SDK_INT >= 36 && !canPromote()
-                    ? "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS" : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    ? Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
             try { startActivity(i); } catch (RuntimeException ignored) { }
         }
