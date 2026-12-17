@@ -62,12 +62,6 @@ final class Lock {
         return verifyPassword(c, current) && setPassword(c, next);
     }
 
-    /** Kamp dersi için seçilen uygulamaya (YouTube) süreli izin. */
-    static void allow(Context c, String pkg, long until) { prefs(c).edit().putString("allowPkg", pkg).putLong("allowUntil", until).apply(); }
-    static boolean allowed(Context c, String pkg) {
-        return pkg != null && pkg.equals(prefs(c).getString("allowPkg", "")) && prefs(c).getLong("allowUntil", 0) > System.currentTimeMillis();
-    }
-
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }

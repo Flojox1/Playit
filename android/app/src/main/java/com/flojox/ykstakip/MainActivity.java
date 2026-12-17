@@ -130,19 +130,6 @@ public class MainActivity extends Activity {
             // Yalnızca yeni başlatırken sor, uygulama açılırken değil.
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
-        /** Ders videosunu YouTube'da açar ve YouTube'a yalnızca verilen dakika kadar izin verir. */
-        @JavascriptInterface public boolean watch(String url, int minutes) {
-            try {
-                Uri u = Uri.parse(url);
-                String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
-                if (!"https".equals(u.getScheme()) || !(h.equals("youtu.be") || h.equals("youtube.com") || h.endsWith(".youtube.com"))) return false;
-                Lock.allow(MainActivity.this, "com.google.android.youtube", System.currentTimeMillis() + Math.max(5, Math.min(180, minutes)) * 60000L);
-                Intent i = new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { startActivity(new Intent(i).setPackage("com.google.android.youtube")); }
-                catch (RuntimeException e) { startActivity(i); }
-                return true;
-            } catch (RuntimeException e) { return false; }
-        }
         @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
         @JavascriptInterface public boolean hasPassword() { return Lock.hasPassword(MainActivity.this); }
         @JavascriptInterface public boolean setPassword(String password) { return Lock.setPassword(MainActivity.this, password); }
