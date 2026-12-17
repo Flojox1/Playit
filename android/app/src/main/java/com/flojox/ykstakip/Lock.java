@@ -72,7 +72,10 @@ final class Lock {
 
     /** Bugün kaydedilen süre ile çalışan sayacın durumu. from = 0 ise sayaç duruyor. */
     static void progress(Context c, long saved, long from, long acc) {
-        prefs(c).edit().putString("day", today()).putLong("saved", saved).putLong("from", from).putLong("acc", acc).apply();
+        SharedPreferences p = prefs(c);
+        // Yeni günde önceki günün birikmiş kronometre süresini taşıma.
+        long dailyAcc = today().equals(p.getString("day", "")) ? acc : 0;
+        p.edit().putString("day", today()).putLong("saved", saved).putLong("from", from).putLong("acc", dailyAcc).apply();
     }
 
     private static long savedToday(Context c) { return today().equals(prefs(c).getString("day", "")) ? prefs(c).getLong("saved", 0) : 0; }
