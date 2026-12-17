@@ -15,6 +15,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import android.util.Base64;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
@@ -28,6 +33,35 @@ final class Lock {
     private static final long MAX = 12 * 60 * 60 * 1000L + 60000;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("kilit", Context.MODE_PRIVATE); }
+    private static final int PASSWORD_ITERATIONS = 120000;
+    static boolean hasPassword(Context c) { return !prefs(c).getString("passwordHash", "").isEmpty() && !prefs(c).getString("passwordSalt", "").isEmpty(); }
+    private static byte[] derive(String password, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, PASSWORD_ITERATIONS, 256);
+        try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); }
+        finally { spec.clearPassword(); }
+    }
+    static boolean setPassword(Context c, String password) {
+        if (password == null || password.length() < 4 || password.length() > 64) return false;
+        try {
+            byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+            byte[] hash = derive(password, salt);
+            prefs(c).edit().putString("passwordSalt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString("passwordHash", Base64.encodeToString(hash, Base64.NO_WRAP)).apply();
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    static boolean verifyPassword(Context c, String password) {
+        if (password == null || !hasPassword(c)) return false;
+        try {
+            byte[] salt = Base64.decode(prefs(c).getString("passwordSalt", ""), Base64.NO_WRAP);
+            byte[] expected = Base64.decode(prefs(c).getString("passwordHash", ""), Base64.NO_WRAP);
+            return MessageDigest.isEqual(expected, derive(password, salt));
+        } catch (Exception e) { return false; }
+    }
+    static boolean changePassword(Context c, String current, String next) {
+        return verifyPassword(c, current) && setPassword(c, next);
+    }
+
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }
