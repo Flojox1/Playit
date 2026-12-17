@@ -51,6 +51,7 @@ public class LockService extends Service {
             boolean locked = Lock.timeOpen(LockService.this) || Lock.goalOpen(LockService.this) || Lock.dailyOpen(LockService.this);
             // Kullanıcı kilit sürerken yeni uygulama eklediyse listeyi gecikmeden yenile.
             blocked = Lock.blocked(LockService.this);
+            NetService.sync(LockService.this, locked);
             String text = text();
             if (!text.equals(shownText)) getSystemService(NotificationManager.class).notify(2, notification());
             UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(since, now);
@@ -149,6 +150,7 @@ public class LockService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(check);
+        NetService.sync(this, false);
         hide();
         super.onDestroy();
     }

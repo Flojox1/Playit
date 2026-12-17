@@ -23,6 +23,9 @@
     <service android:name=".TimerService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Ders kronometresi"/>
     </service>
+    <service android:name=".NetService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+      <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+    </service>
     <service android:name=".LockService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Kullanıcının seçtiği uygulamalar için odak kilidi"/>
     </service>
