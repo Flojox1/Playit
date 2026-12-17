@@ -139,8 +139,10 @@ public class TimerService extends Service {
         }
         b.addAction(button(running ? "Duraklat" : "Devam et", "toggle", 1));
         b.addAction(button("Bitir", "finish", 2));
-        // Android 16+: durum çubuğunda canlı süre
-        b.getExtras().putBoolean("android.requestPromotedOngoing", true);
+        // Android 16+: Live Update olarak durum çubuğunda kronometre çipi iste.
+        // Chronometer, bildirim panelini açmadan üst durum çubuğundaki çipte akar.
+        if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true);
+        else b.getExtras().putBoolean("android.requestPromotedOngoing", true);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, b.build());
