@@ -148,6 +148,9 @@ public class TimerService extends Service {
         // A paused timer is deliberately not promoted: Live Updates are for active, ongoing work.
         if (Build.VERSION.SDK_INT >= 36) {
             b.getExtras().putBoolean("android.requestPromotedOngoing", running);
+            // Samsung One UI 8.5+: izin listesine girmeden durum çubuğunda hap göstermek için.
+            // "ongoingActivityNoti.style" bilerek eklenmedi, eklenirse bu yol devre dışı kalır.
+            b.getExtras().putBoolean("android.ongoingActivityNoti.automation", running);
         }
 
         if (Build.VERSION.SDK_INT >= 31) {
