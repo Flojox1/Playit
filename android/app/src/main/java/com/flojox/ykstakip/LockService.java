@@ -58,7 +58,7 @@ public class LockService extends Service {
             while (events != null && events.getNextEvent(e))
                 if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) front = e.getPackageName();
             since = now - 1000;
-            if (locked && screen && blocked.contains(front)) show(); else hide();
+            if (locked && screen && blocked.contains(front) && !Lock.allowed(LockService.this, front)) show(); else hide();
             handler.postDelayed(this, screen ? 700 : 5000);
         }
     };

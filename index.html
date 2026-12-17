@@ -63,7 +63,7 @@ details>summary{cursor:pointer;font-weight:700}
 .keys button{min-height:62px;font-size:17px;padding:10px 6px}
 .keys button.stop{background:var(--bad);color:#fff}
 .keys button:disabled{opacity:.45;cursor:default}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--side);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--side);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
 nav button{background:none;padding:6px 0;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:16px}
 nav svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current]{color:var(--fg);background:var(--hi)}
@@ -117,7 +117,7 @@ mat:{"AYT Matematik":L("Fonksiyonlar,Polinomlar,İkinci Dereceden Denklemler,Par
 fen:{"AYT Fizik":L("Vektörler,Bağıl Hareket,Newton'ın Hareket Yasaları,Atışlar,İtme ve Momentum,Tork ve Denge,Elektrik ve Manyetizma,Çembersel Hareket,Basit Harmonik Hareket,Dalga Mekaniği,Atom Fiziği ve Radyoaktivite,Modern Fizik"),"AYT Kimya":L("Modern Atom Teorisi,Gazlar,Sıvı Çözeltiler,Tepkimelerde Enerji,Tepkime Hızları,Kimyasal Denge,Asit Baz Dengesi,Çözünürlük Dengesi,Elektrokimya,Organik Kimya,Enerji Kaynakları"),"AYT Biyoloji":L("Sinir Sistemi,Endokrin Sistem,Duyu Organları,Destek ve Hareket,Sindirim,Dolaşım ve Bağışıklık,Solunum,Boşaltım,Üreme ve Gelişme,Komünite ve Popülasyon Ekolojisi,Genden Proteine,Canlılarda Enerji Dönüşümleri,Bitki Biyolojisi")}};
 const EXAMS={TYT:[["Türkçe",40],["Sosyal",20],["Matematik",40],["Fen",20]],
 AYT:[["Matematik",40],["Fizik",14],["Kimya",13],["Biyoloji",13]]};
-const DEF=()=>({date:'2027-06-19',goal:'',qGoal:150,theme:'light',ui:0,start:'',end:'',tasks:[],status:{},doneAt:{},reviewed:{},custom:{},hidden:{},logs:[],exams:[],wrong:[],timer:null});
+const DEF=()=>({date:'2027-06-19',goal:'',qGoal:150,theme:'light',ui:0,start:'',end:'',tasks:[],camps:[],status:{},doneAt:{},reviewed:{},custom:{},hidden:{},logs:[],exams:[],wrong:[],timer:null});
 let S=DEF(),saveOk=true,tab='bugun',editing=false,sel='',filter='all',branch='',picking=false,msg='',confirmId='',draft='';
 const clean=o=>{const d=DEF();if(!o||typeof o!=='object')return d;for(const k in d){const v=o[k];if(v===undefined)continue;if(Array.isArray(d[k])){if(Array.isArray(v))d[k]=v.filter(x=>x&&typeof x==='object')}else if(k==='timer')d[k]=v&&typeof v==='object'?v:null;else if(typeof v===typeof d[k]&&!Array.isArray(v)&&v!==null)d[k]=v}return d};
 try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -183,6 +183,13 @@ return `<h1><span>Çalışma planı</span></h1>${nextCard()}<div class="row"><di
 ${days.map(dayBlock).join('')}${btn('copy','Bir önceki haftanın görevlerini buraya kopyala')}${btn('wipe',confirmId==='wipe'?'Tüm görevleriyle silinecek, onaylamak için tekrar dokun':'Programı tamamen sil','',confirmId==='wipe'?'p':'')}`},
 konu(){const sb=subjects(),lab=['Başlamadım','Çalışıyorum','Bitti'];
 return `<h1><span>Konular</span></h1><div class="mut">Sayısal · Duruma dokununca değişir. Biten konular 1, 7, 21 ve 45 gün sonra tekrar listesine düşer.</div>`+Object.entries(sb).map(([s,ts])=>{const done=ts.filter(t=>S.status[s+'|'+t]===2).length;return `<details class="card" data-s="${esc(s)}" ${V.open.has(s)?'open':''}><summary>${esc(s)} <span class="mut">${done}/${ts.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${ts.length?done/ts.length*100:0}%"></i></div>${ts.map(t=>{const k=s+'|'+t,v=S.status[k]||0;return `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><div class="grow">${esc(t)}</div>${btn('st',lab[v]||lab[0],k,v===2?'p':v===1?'sel':'')}${del('dTopic',k)}</div>`}).join('')}<form class="row" data-f="topic" data-s="${esc(s)}"><input class="grow" name="t" required placeholder="Yeni konu" aria-label="Yeni konu"><button>Ekle</button></form></details>`}).join('')},
+kamp(){const act=Android_ok();
+return `<h1><span>Kamp</span></h1><div class="card"><div class="mut">${act?'YouTube\'u Sayaç > Odak kilidi\'nde engelle. Buradan İzle\'ye basınca YouTube yalnızca dersin süresi kadar açılır. İnternetsiz izlemek için videoyu YouTube uygulamasında Premium ile indir.':'Kamp derslerini listele, linki ekle, izlediklerini işaretle.'}</div></div>
+${S.camps.map(c=>{const done=c.l.filter(x=>x.done).length;return `<details class="card" data-s="${esc('c'+c.id)}" ${V.open.has('c'+c.id)?'open':''}><summary>${esc(c.n)} <span class="mut">${done}/${c.l.length}</span></summary><div class="bar" style="margin:8px 0"><i style="width:${c.l.length?done/c.l.length*100:0}%"></i></div>
+${c.l.map(x=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><button type="button" class="${x.done?'p':''}" data-a="ldone" data-v="${esc(c.id+'|'+x.id)}" aria-label="İzlendi" aria-pressed="${!!x.done}" style="padding:8px 12px">${x.done?'✓':'○'}</button><div class="grow ${x.done?'done':''}"><span class="t">${esc(x.t)}</span><div class="mut">${n(x.m)} dk</div></div>${x.u?btn('watch','▶ İzle',c.id+'|'+x.id):''}${del('dLesson',c.id+'|'+x.id)}</div>`).join('')||'<div class="mut">Henüz ders yok.</div>'}
+<form class="row" data-f="lesson" data-c="${esc(c.id)}"><input class="grow" name="t" required placeholder="Ders adı" aria-label="Ders adı"><input class="grow" name="u" type="url" placeholder="YouTube linki" aria-label="YouTube linki"><input name="m" type="number" min="5" max="180" value="45" inputmode="numeric" aria-label="Dakika" style="width:76px"><button>Ekle</button></form>
+<div class="row" style="justify-content:flex-end">${del('dCamp',c.id)}</div></details>`}).join('')}
+<form class="card" data-f="camp"><h3>Kamp ekle</h3><div class="row"><input class="grow" name="n" required placeholder="Kamp adı" aria-label="Kamp adı"><button class="p">Ekle</button></div></form>`},
 sayac(){const T=S.timer,logs=S.logs.filter(l=>l.d===today()&&n(l.m)),laps=T&&Array.isArray(T.laps)?T.laps:[];
 const rows=laps,best=laps.length?Math.min(...laps.map(x=>x.split)):0,worst=laps.length?Math.max(...laps.map(x=>x.split)):0;
 return `<h1><span>Kronometre</span></h1>
@@ -221,8 +228,8 @@ V.open=new Set();
 let kept=false;
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).then(p=>{kept=p;if(tab==='diger'){const el=document.querySelector('#kept');if(el)el.textContent=keptText()}},()=>{});
 const keptText=()=>window.Android?'Veriler uygulamanın içinde durur. Uygulamayı silmedikçe ya da verilerini temizlemedikçe kalır.':kept?'Kalıcı depolama açık: telefon yer açmak için verilerini kendiliğinden silmez.':'Kalıcı depolama henüz açık değil. Uygulamayı ana ekrana kurup oradan aç.';
-const ICONS={"bugun": "<path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/>", "program": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "konu": "<path d=\"M4 5a2 2 0 012-2h14v16H6a2 2 0 00-2 2zM4 21V5\"/>", "sayac": "<circle cx=\"12\" cy=\"14\" r=\"7.5\"/><path d=\"M12 14v-4M9 3h6\"/>", "deneme": "<path d=\"M6 3h9l4 4v14H6zM9 13l2 2 4-4\"/>", "diger": "<circle cx=\"5\" cy=\"12\" r=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\"/>"};
-const TABS=[['bugun','Bugün'],['program','Program'],['konu','Konular'],['sayac','Sayaç'],['deneme','Deneme'],['diger','Diğer']];
+const ICONS={"kamp":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M10 9.5v5l4-2.5z\"/>","bugun": "<path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/>", "program": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "konu": "<path d=\"M4 5a2 2 0 012-2h14v16H6a2 2 0 00-2 2zM4 21V5\"/>", "sayac": "<circle cx=\"12\" cy=\"14\" r=\"7.5\"/><path d=\"M12 14v-4M9 3h6\"/>", "deneme": "<path d=\"M6 3h9l4 4v14H6zM9 13l2 2 4-4\"/>", "diger": "<circle cx=\"5\" cy=\"12\" r=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\"/>"};
+const TABS=[['bugun','Bugün'],['program','Program'],['konu','Konular'],['kamp','Kamp'],['sayac','Sayaç'],['deneme','Deneme'],['diger','Diğer']];
 const $=s=>document.querySelector(s);
 // salise: 00 : 24 , 05 biçimi
 const two=x=>String(x).padStart(2,'0');
@@ -259,7 +266,18 @@ function nativeResume(){if(tab==='sayac')render()}
 function topBar(){const T=S.timer,el=$('#top');document.title=T?clockText()+' · YKS Takip':'YKS Takip';if(!T||tab==='sayac'){el.innerHTML='';return}if(!el.firstChild)el.innerHTML='<button type="button" data-a="goTimer"></button>';el.firstChild.textContent='⏱ '+clockText()+(T.from?'':' (duraklatıldı)')}
 function tick(){if(lockShown&&Date.now()>lockShown){lockShown=0;if(tab==='sayac')render()}const el=$('#clock');topBar();if(el)el.textContent=clockText();const lapEl=$('#lapClock');if(lapEl){const T=S.timer,laps=T&&T.laps||[],base=laps.length?laps[0].total:0;lapEl.textContent=T?stopwatchText(Math.max(0,elapsed()-base)):' '} }
 setInterval(tick,50);
+const Android_ok=()=>!!(window.Android&&Android.watch);
 const act={
+ldone:v=>{const [c,l]=v.split('|'),x=S.camps.find(a=>a.id===c)?.l.find(a=>a.id===l);if(x)x.done=!x.done},
+dLesson:v=>{const [c,l]=v.split('|'),k=S.camps.find(a=>a.id===c);if(k)k.l=k.l.filter(a=>a.id!==l)},
+dCamp:v=>S.camps=S.camps.filter(a=>a.id!==v),
+watch:v=>{const [c,l]=v.split('|'),x=S.camps.find(a=>a.id===c)?.l.find(a=>a.id===l);if(!x)return;
+if(!Android_ok()){window.open(x.u,'_blank');return}
+const now=Date.now(),fresh=x.gd===today()&&x.gu>now;
+if(x.gd===today()&&!fresh){msg='Bu dersin bugünkü süresi doldu. Yarın tekrar izleyebilirsin.';return}
+const m=Math.max(5,Math.min(180,n(x.m)||45));
+if(!Android.watch(x.u,fresh?Math.ceil((x.gu-now)/6e4):m)){msg='Link açılamadı. Yalnızca YouTube linkleri kullanılabilir.';return}
+if(!fresh){x.gd=today();x.gu=now+m*6e4}msg='YouTube '+(fresh?Math.ceil((x.gu-now)/6e4):m)+' dakika açık.'},
 ask:v=>confirmId=v,dTask:v=>S.tasks=S.tasks.filter(t=>t.id!==v),dLog:v=>S.logs=S.logs.filter(t=>t.id!==v),dExam:v=>S.exams=S.exams.filter(t=>t.id!==v),dWrong:v=>S.wrong=S.wrong.filter(t=>t.id!==v),
 dTopic:v=>{S.hidden[v]=1;delete S.status[v];delete S.doneAt[v]},
 adding:v=>{tab='program';if(S.start&&v>=S.start&&v<=S.end){editing=true;sel=v;picking=false}else{picking=true;editing=false}scrollTo(0,0)},pick:()=>picking=!picking,
@@ -294,6 +312,9 @@ if(k==='range'){if(d.b<d.a||DAYS(d.a,d.b).length<1||add(d.a,61)<d.b){msg='Bitiş
 if(k==='task'){let on=new FormData(f).getAll('on');if(!on.length)on=[sel];const pages=[n(d.p1),n(d.p2)].filter(Boolean).join('–');draft=d.s;
 for(const x of on)S.tasks.push({id:uid(),d:x,s:d.s,topic:d.topic.trim(),type:d.type,q:n(d.q),m:n(d.m),book:d.book.trim(),pages,done:false});msg=on.length>1?on.length+' güne eklendi.':fmt(on[0])+' gününe eklendi.'}
 if(k==='quick'){S.logs.push({id:uid(),d:today(),s:d.s,q:n(d.q),m:0})}
+if(k==='camp'){const t=d.n.trim();if(t){const id=uid();S.camps.push({id,n:t,l:[]});V.open.add('c'+id)}}
+if(k==='lesson'){const c=S.camps.find(a=>a.id===f.dataset.c);let u=(d.u||'').trim();if(u){try{const h=new URL(u).hostname.toLowerCase();if(!(h==='youtu.be'||h==='youtube.com'||h.endsWith('.youtube.com')))throw 0;if(new URL(u).protocol!=='https:')throw 0}catch(x){msg='Yalnızca https ile başlayan YouTube linkleri eklenebilir.';render();return}}
+if(c)c.l.push({id:uid(),t:d.t.trim(),u,m:Math.max(5,Math.min(180,n(d.m)||45)),done:false})}
 if(k==='topic'){const s=f.dataset.s,t=d.t.trim();if(!t)return;delete S.hidden[s+'|'+t];if(!subjects()[s].includes(t))(S.custom[s]=S.custom[s]||[]).push(t)}
 if(k==='wrong')S.wrong.unshift({id:uid(),d:today(),s:d.s,note:d.note.trim(),ok:false});
 if(k==='exam'){const kind=V.kind||'TYT',parts=EXAMS[kind].map(([p,max],i)=>({p,c:n(d['c'+i]),w:n(d['w'+i]),max}));
