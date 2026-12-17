@@ -87,6 +87,13 @@ final class Lock {
         } catch (JSONException ignored) { }
     }
 
+    static boolean noNet(Context c) { return prefs(c).getBoolean("noNet", false); }
+    static void setNoNet(Context c, boolean on) { prefs(c).edit().putBoolean("noNet", on).apply(); }
+    static boolean a11yOn(Context c) {
+        String s = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return s != null && s.contains(c.getPackageName() + "/" + BlockService.class.getName());
+    }
+
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }
@@ -183,7 +190,7 @@ final class Lock {
                 byName.put(n + " " + p, new JSONObject().put("p", p).put("n", n).put("on", chosen.contains(p)).put("net", net.contains(p)));
             }
             return new JSONObject().put("usage", usageAllowed(c)).put("draw", Settings.canDrawOverlays(c))
-                    .put("vpn", android.net.VpnService.prepare(c) == null).put("pw", hasPassword(c)).put("daily", new JSONObject().put("on", dailyOn(c)).put("min", dailyMin(c)).put("open", dailyOpen(c))).put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
+                    .put("noNet", noNet(c)).put("a11y", a11yOn(c)).put("vpn", android.net.VpnService.prepare(c) == null).put("pw", hasPassword(c)).put("daily", new JSONObject().put("on", dailyOn(c)).put("min", dailyMin(c)).put("open", dailyOpen(c))).put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
         } catch (JSONException e) {
             return "null";
         }

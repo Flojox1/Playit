@@ -137,6 +137,11 @@ public class MainActivity extends Activity {
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
         @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
+        @JavascriptInterface public void setNoNet(boolean on) {
+            if (!on && Lock.hasPassword(MainActivity.this) && Lock.locked(MainActivity.this)) return; // kilit sürerken şifresiz kapatılamaz
+            Lock.setNoNet(MainActivity.this, on);
+        }
+        @JavascriptInterface public void askA11y() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         @JavascriptInterface public void setNetBlocked(String json) { Lock.setNetBlocked(MainActivity.this, json); }
         @JavascriptInterface public void askVpn() {
             runOnUiThread(() -> {
