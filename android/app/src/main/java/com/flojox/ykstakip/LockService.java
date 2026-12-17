@@ -48,7 +48,7 @@ public class LockService extends Service {
             long now = System.currentTimeMillis();
             if (!Lock.wanted(LockService.this)) { Lock.clear(LockService.this); stopSelf(); return; }
             boolean screen = getSystemService(PowerManager.class).isInteractive();
-            boolean locked = Lock.timeOpen(LockService.this) || Lock.goalOpen(LockService.this);
+            boolean locked = Lock.timeOpen(LockService.this) || Lock.goalOpen(LockService.this) || Lock.dailyOpen(LockService.this);
             // Kullanıcı kilit sürerken yeni uygulama eklediyse listeyi gecikmeden yenile.
             blocked = Lock.blocked(LockService.this);
             String text = text();
@@ -79,7 +79,9 @@ public class LockService extends Service {
 
     private String text() {
         if (Lock.timeOpen(this)) return end() + "'e kadar kilitli";
+        if (Lock.dailyOpen(this)) return "Günlük engel " + Lock.dailyText(this) + "'e kadar";
         if (Lock.goalOpen(this)) return "Bugün " + Lock.studied(this) / 60000 + " / " + Lock.goal(this) + " dk çalışıldı";
+        if (Lock.dailyOn(this)) return "Günlük engel yarın 00:00'da yeniden başlar";
         return "Bugünkü hedef tamam";
     }
 
@@ -107,6 +109,7 @@ public class LockService extends Service {
         box.setClickable(true);
         TextView t = new TextView(this);
         t.setText("Ders zamanı\n\n" + (Lock.timeOpen(this) ? "Bu uygulama " + end() + "'e kadar kilitli."
+                : Lock.dailyOpen(this) ? "Bu uygulama bugün " + Lock.dailyText(this) + "'e kadar kilitli."
                 : "Açmak için bugün " + Math.max(1, Lock.goal(this) - Lock.studied(this) / 60000) + " dakika daha çalış."));
         t.setTextColor(Color.WHITE);
         t.setTextSize(22);

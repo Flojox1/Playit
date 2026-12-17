@@ -114,9 +114,9 @@ public class MainActivity extends Activity {
             .setNegativeButton("Vazgeç", (d, w) -> {})
             .setPositiveButton("Kilidi kapat", (d, w) -> {
                 if (Lock.verifyPassword(this, input.getText().toString())) {
-                    Lock.clear(this);
-                    Lock.setGoal(this, 0);
+                    Lock.unlockAll(this);
                     stopService(new Intent(this, LockService.class));
+                    deliver();
                     Toast.makeText(this, "Engelleme kapatıldı.", Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(this, "Şifre yanlış. Engelleme devam ediyor.", Toast.LENGTH_LONG).show();
@@ -131,6 +131,12 @@ public class MainActivity extends Activity {
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
         @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
+        @JavascriptInterface public boolean dailyStart(int minutes) {
+            if (!Lock.hasPassword(MainActivity.this) || Lock.dailyOn(MainActivity.this) || minutes < 1 || minutes > 1439) return false;
+            Lock.setDaily(MainActivity.this, true, minutes);
+            LockService.start(MainActivity.this);
+            return true;
+        }
         @JavascriptInterface public boolean hasPassword() { return Lock.hasPassword(MainActivity.this); }
         @JavascriptInterface public boolean setPassword(String password) { return Lock.setPassword(MainActivity.this, password); }
         @JavascriptInterface public boolean changePassword(String current, String next) { return Lock.changePassword(MainActivity.this, current, next); }
@@ -143,10 +149,12 @@ public class MainActivity extends Activity {
             return ok;
         }
         @JavascriptInterface public void unlock() {
+            if (Lock.hasPassword(MainActivity.this) && Lock.anyOn(MainActivity.this)) return; // şifresiz kaldırılamaz
             Lock.clear(MainActivity.this);
             if (!Lock.wanted(MainActivity.this)) stopService(new Intent(MainActivity.this, LockService.class));
         }
         @JavascriptInterface public void setGoal(int minutes) {
+            if (minutes == 0 && Lock.hasPassword(MainActivity.this) && Lock.goal(MainActivity.this) > 0) return;
             Lock.setGoal(MainActivity.this, minutes);
             if (Lock.wanted(MainActivity.this)) LockService.start(MainActivity.this);
             else stopService(new Intent(MainActivity.this, LockService.class));

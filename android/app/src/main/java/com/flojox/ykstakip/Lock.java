@@ -62,6 +62,19 @@ final class Lock {
         return verifyPassword(c, current) && setPassword(c, next);
     }
 
+    /** Günlük engel: her gün 00:00 ile seçilen dakika arası. Yalnızca şifreyle kapatılır. */
+    static boolean dailyOn(Context c) { return prefs(c).getBoolean("dailyOn", false); }
+    static int dailyMin(Context c) { return prefs(c).getInt("dailyMin", 0); }
+    static void setDaily(Context c, boolean on, int min) { prefs(c).edit().putBoolean("dailyOn", on).putInt("dailyMin", Math.max(0, Math.min(1439, min))).apply(); }
+    static boolean dailyOpen(Context c) {
+        if (!dailyOn(c)) return false;
+        Calendar n = Calendar.getInstance();
+        return n.get(Calendar.HOUR_OF_DAY) * 60 + n.get(Calendar.MINUTE) < dailyMin(c);
+    }
+    static String dailyText(Context c) { return String.format(Locale.US, "%02d:%02d", dailyMin(c) / 60, dailyMin(c) % 60); }
+    static boolean anyOn(Context c) { return timeOpen(c) || goal(c) > 0 || dailyOn(c); }
+    static void unlockAll(Context c) { clear(c); setGoal(c, 0); setDaily(c, false, 0); }
+
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }
@@ -106,7 +119,7 @@ final class Lock {
 
     static boolean goalOpen(Context c) { return goal(c) > 0 && studied(c) < goal(c) * 60000L; }
     static boolean timeOpen(Context c) { return until(c) > System.currentTimeMillis(); }
-    static boolean wanted(Context c) { return timeOpen(c) || goalOpen(c); }
+    static boolean wanted(Context c) { return timeOpen(c) || goalOpen(c) || dailyOn(c); }
 
     static boolean set(Context c, long until) {
         long left = until - System.currentTimeMillis();
@@ -119,7 +132,7 @@ final class Lock {
         try {
             JSONArray a = new JSONArray(json);
             // Kilit açıkken uygulama eklenebilir ama çıkarılamaz.
-            Set<String> s = timeOpen(c) || goalOpen(c) ? blocked(c) : new HashSet<>();
+            Set<String> s = timeOpen(c) || goalOpen(c) || dailyOn(c) ? blocked(c) : new HashSet<>();
             for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
             prefs(c).edit().putStringSet("apps", s).apply();
         } catch (JSONException ignored) { }
@@ -158,7 +171,7 @@ final class Lock {
                 byName.put(n + " " + p, new JSONObject().put("p", p).put("n", n).put("on", chosen.contains(p)));
             }
             return new JSONObject().put("usage", usageAllowed(c)).put("draw", Settings.canDrawOverlays(c))
-                    .put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
+                    .put("pw", hasPassword(c)).put("daily", new JSONObject().put("on", dailyOn(c)).put("min", dailyMin(c)).put("open", dailyOpen(c))).put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
         } catch (JSONException e) {
             return "null";
         }
