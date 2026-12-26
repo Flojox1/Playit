@@ -25,6 +25,10 @@ android {
         }
     }
 }
+dependencies {
+    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9'
+}
+
 chaquopy {
     defaultConfig {
         version = "3.11"
