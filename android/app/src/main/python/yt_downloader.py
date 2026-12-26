@@ -14,7 +14,7 @@ def _write_status(path, text):
         pass
 
 
-def _download_one(url, output_dir, template, fmt, hook):
+def _download_one(url, output_dir, template, fmt, hook, extractor_args=None):
     options = {
         "format": fmt,
         "outtmpl": os.path.join(output_dir, template),
@@ -27,6 +27,7 @@ def _download_one(url, output_dir, template, fmt, hook):
         "socket_timeout": 30,
         "retries": 3,
         "fragment_retries": 3,
+        **({"extractor_args": extractor_args} if extractor_args else {}),
     }
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
@@ -96,10 +97,21 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                     )
                     result = {"mode": "merge", "video": video, "audio": audio, "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")}
                 except Exception as split_error:
-                    raise RuntimeError(
-                        "Birleşik veya ayrı akış indirilemedi. Birleşik: %s | Ayrı akış: %s"
-                        % (progressive_error, split_error)
-                    )
+                    # Last-resort YouTube HLS route. web_safari can expose HLS
+                    # streams that do not currently require a GVS PO Token.
+                    try:
+                        hls = _download_one(
+                            url, output_dir, "%(title)s.%(ext)s",
+                            "best[height<=%d]/best" % height, hook,
+                            {"youtube": {"player_client": ["web_safari"]}}
+                        )
+                        result = {"mode": "single", "path": hls,
+                                  "title": os.path.splitext(os.path.basename(hls))[0]}
+                    except Exception as hls_error:
+                        raise RuntimeError(
+                            "YouTube üç indirme yolunu da reddetti. Birleşik: %s | Ayrı akış: %s | HLS yedeği: %s"
+                            % (progressive_error, split_error, hls_error)
+                        )
         _write_status(status_path, "COMPLETE|100|0")
         return json.dumps(result, ensure_ascii=False)
     except Exception:
