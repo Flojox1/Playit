@@ -76,42 +76,49 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
             )
             result = {"mode": "mp3", "audio": audio, "title": os.path.splitext(os.path.basename(audio))[0]}
         else:
-            # Prefer a ready-to-play progressive file when one exists.
-            try:
-                single = _download_one(
-                    url, output_dir, "%(title)s.%(ext)s",
-                    "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/best" % height,
-                    hook
-                )
-                result = {"mode": "single", "path": single, "title": os.path.splitext(os.path.basename(single))[0]}
-            except Exception as progressive_error:
-                # Many videos expose separate video and audio streams only.
+            # YouTube aynı video için istemciye göre farklı formatlar sunabilir.
+            # Önce varsayılan istemci, ardından Android ve gömülü web istemcileri denenir.
+            attempts = []
+            profiles = [
+                ("default", None),
+                ("android", {"youtube": {"player_client": ["android"]}}),
+                ("web_embedded", {"youtube": {"player_client": ["web_embedded"]}}),
+                ("web_safari", {"youtube": {"player_client": ["web_safari"]}}),
+            ]
+            result = None
+            for profile_name, extractor_args in profiles:
+                suffix = "" if profile_name == "default" else "_" + profile_name
+                try:
+                    # Tek parça ses+video varsa önce onu kullan.
+                    single = _download_one(
+                        url, output_dir, "%(title)s" + suffix + ".%(ext)s",
+                        "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]" % height,
+                        hook, extractor_args
+                    )
+                    result = {"mode": "single", "path": single,
+                              "title": os.path.splitext(os.path.basename(single))[0].removesuffix(suffix)}
+                    break
+                except Exception as progressive_error:
+                    attempts.append("%s birleşik: %s" % (profile_name, progressive_error))
                 try:
                     video = _download_one(
-                        url, output_dir, "%(title)s_video.%(ext)s",
-                        "bestvideo[height<=%d]/bestvideo" % height, hook
+                        url, output_dir, "%(title)s" + suffix + "_video.%(ext)s",
+                        "bestvideo[height<=%d]/bestvideo" % height, hook, extractor_args
                     )
                     audio = _download_one(
-                        url, output_dir, "%(title)s_audio.%(ext)s",
-                        "bestaudio", hook
+                        url, output_dir, "%(title)s" + suffix + "_audio.%(ext)s",
+                        "bestaudio/best", hook, extractor_args
                     )
-                    result = {"mode": "merge", "video": video, "audio": audio, "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")}
+                    result = {
+                        "mode": "merge", "video": video, "audio": audio,
+                        "title": os.path.splitext(os.path.basename(video))[0].removesuffix(suffix + "_video")
+                    }
+                    break
                 except Exception as split_error:
-                    # Last-resort YouTube HLS route. web_safari can expose HLS
-                    # streams that do not currently require a GVS PO Token.
-                    try:
-                        hls = _download_one(
-                            url, output_dir, "%(title)s.%(ext)s",
-                            "best[height<=%d]/best" % height, hook,
-                            {"youtube": {"player_client": ["web_safari"]}}
-                        )
-                        result = {"mode": "single", "path": hls,
-                                  "title": os.path.splitext(os.path.basename(hls))[0]}
-                    except Exception as hls_error:
-                        raise RuntimeError(
-                            "YouTube üç indirme yolunu da reddetti. Birleşik: %s | Ayrı akış: %s | HLS yedeği: %s"
-                            % (progressive_error, split_error, hls_error)
-                        )
+                    attempts.append("%s ayrı akış: %s" % (profile_name, split_error))
+            if result is None:
+                # Hata mesajında hangi istemcinin ne döndürdüğünü göster.
+                raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts[-8:]))
         _write_status(status_path, "COMPLETE|100|0")
         return json.dumps(result, ensure_ascii=False)
     except Exception:
