@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private final ExecutorService ytExecutor = Executors.newSingleThreadExecutor();
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
+    private volatile int ytDone = 0, ytFailed = 0, ytTotal = 0;
     private volatile File ytActiveStatusFile = null;
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
@@ -368,6 +369,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtDownload(String url, String quality, String format, String folder) {
             if (ytState.equals("running")) return false;
             ytState = "running"; ytMessage = "Telefonda indirme başlatılıyor…";
+            ytDone = 0; ytFailed = 0; ytTotal = 1;
             DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if (output == null) output = getFilesDir();
@@ -375,7 +377,7 @@ private class Bridge {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
                     String raw = Python.getInstance().getModule("yt_downloader").callAttr("download", url, output.getAbsolutePath(), quality, format).toString();
                     File downloaded = finishYtJob(new org.json.JSONObject(raw), output, folder);
-                    ytMessage = "Arşive eklendi: " + cleanFolder(folder) + "/" + downloaded.getName(); ytState = "complete";
+                    ytMessage = "Arşive eklendi: " + cleanFolder(folder) + "/" + downloaded.getName(); ytDone = 1; ytState = "complete";
                 } catch (Throwable e) { String m=e.getMessage(); ytMessage="Yerel indirme hatası: "+(m==null?e.getClass().getSimpleName():m); ytState="error"; }
                 finally { DownloadService.end(); }
             });
@@ -402,6 +404,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder) {
             if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
             final String data=ytPlaylistJson; ytState="running"; ytPlaylistState="downloading"; ytMessage="Playlist indiriliyor…";
+            ytDone = 0; ytFailed = 0; ytTotal = 0;
             DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File output=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if(output==null) output=getFilesDir();
@@ -411,6 +414,7 @@ private class Bridge {
                     if(!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
                     org.json.JSONArray entries=new org.json.JSONObject(data).getJSONArray("entries");
                     int first=Math.max(0,Math.min(startIndex,entries.length()-1));
+                    ytTotal=entries.length()-first;
                     for(int i=first;i<entries.length();i++){
                         org.json.JSONObject entry=entries.getJSONObject(i);
                         String title=entry.optString("title","Video");
@@ -424,8 +428,10 @@ private class Bridge {
                             String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),itemOutput.getAbsolutePath(),quality,format).toString();
                             File downloaded=finishYtJob(new org.json.JSONObject(raw),itemOutput,folder);
                             success++;
+                            ytDone=success;
                             ytMessage="Arşive eklendi: "+downloaded.getName();
                         } catch(Throwable itemError) {
+                            ytFailed++;
                             failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
                         } finally {
                             ytActiveStatusFile = null;
@@ -518,6 +524,7 @@ private class Bridge {
 
 @JavascriptInterface public String ytDownloadState() { return ytState; }
         @JavascriptInterface public String ytDownloadMessage() { return ytMessage; }
+        @JavascriptInterface public String ytDownloadCounts() { return ytDone + "|" + ytFailed + "|" + ytTotal; }
         @JavascriptInterface public String ytDownloadProgress() {
             try {
                 File f = ytActiveStatusFile;
