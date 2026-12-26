@@ -513,6 +513,16 @@ private class Bridge {
             return result.toString();
         }
 
+        @JavascriptInterface public boolean deleteVideoFolder(String folder) {
+            String name = cleanFolder(folder);
+            if (name.equals("Genel") || ytState.equals("running")) return false;
+            File dir = new File(videoArchiveRoot(), name);
+            if (!dir.exists()) return true;
+            File[] files = dir.listFiles();
+            if (files != null) for (File file : files) file.delete();
+            return dir.delete();
+        }
+
         @JavascriptInterface public boolean deleteArchivedVideo(String relative) {
             try {
                 File root = videoArchiveRoot().getCanonicalFile();
@@ -537,7 +547,10 @@ private class Bridge {
                 byte[] data = new byte[(int)Math.min(f.length(), 512)];
                 try (FileInputStream in = new FileInputStream(f)) { in.read(data); }
                 String[] parts = new String(data, java.nio.charset.StandardCharsets.UTF_8).trim().split("\\|");
-                if (parts.length >= 2 && "DOWNLOADING".equals(parts[0])) return "Telefona indiriliyor… %" + parts[1];
+                if (parts.length >= 2 && "DOWNLOADING".equals(parts[0])) {
+                    double speed = parts.length >= 3 ? Double.parseDouble(parts[2]) : 0;
+                    return "Telefona indiriliyor… %" + parts[1] + (speed > 0 ? String.format(java.util.Locale.US, " · %.1f MB/sn", speed / 1048576) : "");
+                }
                 if (parts.length >= 1 && "PROCESSING".equals(parts[0])) return "Dosya hazırlanıyor…";
                 if (parts.length >= 1 && "CONNECTING".equals(parts[0])) return "YouTube'a bağlanılıyor…";
                 if (parts.length >= 2 && "RETRY".equals(parts[0])) return "Bağlantı sorunu, yeniden denenecek (" + parts[1] + "/3)…";

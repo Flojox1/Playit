@@ -35,7 +35,7 @@ def _download_one(url, output_dir, template, fmt, hook):
             if delay is None or not any(text in str(error) for text in _NETWORK_ERRORS):
                 raise
             _write_status(status_path, "RETRY|%d|0" % attempt)
-            time.sleep(delay)
+            time.sleep(min(delay, 3) if "HTTP Error 403" in str(error) else delay)
 
 
 def _download_once(url, output_dir, template, fmt, hook):
@@ -51,6 +51,8 @@ def _download_once(url, output_dir, template, fmt, hook):
         "socket_timeout": 30,
         "retries": 3,
         "fragment_retries": 3,
+        # HLS/DASH parçalarını aynı anda indir.
+        "concurrent_fragment_downloads": 4,
     }
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
@@ -104,35 +106,35 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
             attempts = []
             result = None
             try:
-                # Önce tek parça ses+video akışı.
-                single = _download_one(
-                    url, output_dir, "%(title)s.%(ext)s",
-                    "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]" % height,
-                    hook
+                video_format = "bestvideo[height<=%d]/bestvideo" % height
+                if height <= 1080:
+                    video_format = "bestvideo[height<=%d][vcodec^=avc1]/" % height + video_format
+                video = _download_one(
+                    url, output_dir, "%(title)s_video.%(ext)s",
+                    video_format, hook
                 )
-                result = {"mode": "single", "path": single,
-                          "title": os.path.splitext(os.path.basename(single))[0]}
-            except Exception as progressive_error:
-                attempts.append("birleşik: %s" % progressive_error)
+                audio = _download_one(
+                    url, output_dir, "%(title)s_audio.%(ext)s",
+                    "bestaudio[ext=m4a]/bestaudio/best", hook
+                )
+                result = {
+                    "mode": "merge", "video": video, "audio": audio,
+                    "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")
+                }
+            except Exception as split_error:
+                attempts.append("ayrı akış: %s" % split_error)
             if result is None:
                 try:
-                    video_format = "bestvideo[height<=%d]/bestvideo" % height
-                    if height <= 1080:
-                        video_format = "bestvideo[height<=%d][vcodec^=avc1]/" % height + video_format
-                    video = _download_one(
-                        url, output_dir, "%(title)s_video.%(ext)s",
-                        video_format, hook
+                    # Ayrı akış olmazsa tek parça ses+video akışı.
+                    single = _download_one(
+                        url, output_dir, "%(title)s.%(ext)s",
+                        "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]" % height,
+                        hook
                     )
-                    audio = _download_one(
-                        url, output_dir, "%(title)s_audio.%(ext)s",
-                        "bestaudio[ext=m4a]/bestaudio/best", hook
-                    )
-                    result = {
-                        "mode": "merge", "video": video, "audio": audio,
-                        "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")
-                    }
-                except Exception as split_error:
-                    attempts.append("ayrı akış: %s" % split_error)
+                    result = {"mode": "single", "path": single,
+                              "title": os.path.splitext(os.path.basename(single))[0]}
+                except Exception as progressive_error:
+                    attempts.append("birleşik: %s" % progressive_error)
             if result is None:
                 # Son çare: aynı istemcinin HLS (parçalı) akışları.
                 try:
