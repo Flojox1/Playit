@@ -155,7 +155,6 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        if (code == 3) { if (Lock.wanted(this)) LockService.start(this); deliver(); }
     }
 
     private class Bridge {
@@ -165,18 +164,6 @@ public class MainActivity extends Activity {
             if (elapsed < 1000 && TimerService.bubbleWanted(MainActivity.this)) runOnUiThread(MainActivity.this::askOverlay);
         }
         @JavascriptInterface public String lockInfo() { return Lock.info(MainActivity.this); }
-        @JavascriptInterface public void setNoNet(boolean on) {
-            if (!on && Lock.hasPassword(MainActivity.this) && Lock.locked(MainActivity.this)) return; // kilit sürerken şifresiz kapatılamaz
-            Lock.setNoNet(MainActivity.this, on);
-        }
-        @JavascriptInterface public void askA11y() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
-        @JavascriptInterface public void setNetBlocked(String json) { Lock.setNetBlocked(MainActivity.this, json); }
-        @JavascriptInterface public void askVpn() {
-            runOnUiThread(() -> {
-                Intent i = android.net.VpnService.prepare(MainActivity.this);
-                if (i != null) startActivityForResult(i, 3);
-            });
-        }
         @JavascriptInterface public boolean dailyStart(int minutes) {
             if (!Lock.hasPassword(MainActivity.this) || Lock.dailyOn(MainActivity.this) || minutes < 1 || minutes > 1439) return false;
             Lock.setDaily(MainActivity.this, true, minutes);
