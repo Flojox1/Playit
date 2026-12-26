@@ -20,7 +20,7 @@ def _download_one(url, output_dir, template, fmt, hook):
         "outtmpl": os.path.join(output_dir, template),
         "noplaylist": True,
         "overwrites": False,
-        "restrictfilenames": True,
+        "restrictfilenames": False,
         "quiet": True,
         "no_warnings": True,
         "progress_hooks": [hook],
@@ -87,14 +87,14 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                 # Many videos expose separate video and audio streams only.
                 try:
                     video = _download_one(
-                        url, output_dir, "%(id)s_" + stamp + "_video.%(ext)s",
+                        url, output_dir, "%(title)s_video.%(ext)s",
                         "bestvideo[height<=%d]/bestvideo" % height, hook
                     )
                     audio = _download_one(
-                        url, output_dir, "%(id)s_" + stamp + "_audio.%(ext)s",
+                        url, output_dir, "%(title)s_audio.%(ext)s",
                         "bestaudio", hook
                     )
-                    result = {"mode": "merge", "video": video, "audio": audio, "title": os.path.splitext(os.path.basename(video))[0]}
+                    result = {"mode": "merge", "video": video, "audio": audio, "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")}
                 except Exception as split_error:
                     raise RuntimeError(
                         "Birleşik veya ayrı akış indirilemedi. Birleşik: %s | Ayrı akış: %s"
