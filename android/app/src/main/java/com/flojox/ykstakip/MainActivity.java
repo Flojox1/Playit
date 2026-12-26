@@ -209,39 +209,48 @@ public class MainActivity extends Activity {
         return output;
     }
 
-    private boolean publishDownloadedVideo(File source) {
-        if (source == null || !source.isFile()) return false;
-        String lowerName = source.getName().toLowerCase();
-        String mime = lowerName.endsWith(".mp3") ? "audio/mpeg" :
-                (lowerName.endsWith(".mp4") ? "video/mp4" :
-                (lowerName.endsWith(".webm") ? "video/webm" :
-                (lowerName.endsWith(".mkv") ? "video/x-matroska" : "video/*")));
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Downloads.DISPLAY_NAME, source.getName());
-        values.put(MediaStore.Downloads.MIME_TYPE, mime);
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/YKS Takip");
-        values.put(MediaStore.Downloads.IS_PENDING, 1);
-        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-        if (uri == null) return false;
-        try (FileInputStream in = new FileInputStream(source);
-             OutputStream out = getContentResolver().openOutputStream(uri)) {
-            if (out == null) throw new IOException("İndirilen dosya Downloads klasörüne aktarılamadı.");
-            byte[] buffer = new byte[1024 * 256];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            out.flush();
-            ContentValues done = new ContentValues();
-            done.put(MediaStore.Downloads.IS_PENDING, 0);
-            getContentResolver().update(uri, done, null, null);
-            source.delete();
-            return true;
-        } catch (Exception e) {
-            getContentResolver().delete(uri, null, null);
-            return false;
-        }
+        private File videoArchiveRoot() {
+        File base = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        if (base == null) base = new File(getFilesDir(), "movies");
+        File root = new File(base, "YKS Takip");
+        if (!root.exists()) root.mkdirs();
+        return root;
     }
 
-    private class Bridge {
+    private String cleanFolder(String folder) {
+        String value = folder == null ? "Genel" : folder.trim();
+        value = value.replaceAll("[\\\\/:*?\\\"<>|]", "_");
+        if (value.isEmpty() || value.equals(".") || value.equals("..")) value = "Genel";
+        return value.length() > 40 ? value.substring(0, 40) : value;
+    }
+
+    private File uniqueArchiveFile(File dir, String name) {
+        String safe = name == null ? "Video" : name.replaceAll("[\\\\/:*?\\\"<>|]", "_").trim();
+        if (safe.isEmpty()) safe = "Video";
+        File target = new File(dir, safe);
+        String ext = "";
+        int dot = safe.lastIndexOf('.');
+        if (dot > 0) { ext = safe.substring(dot); safe = safe.substring(0, dot); }
+        int n = 2;
+        while (target.exists()) target = new File(dir, safe + " (" + (n++) + ")" + ext);
+        return target;
+    }
+
+    private File archiveDownloadedVideo(File source, String folder) throws IOException {
+        if (source == null || !source.isFile()) throw new IOException("İndirilen video bulunamadı.");
+        File dir = new File(videoArchiveRoot(), cleanFolder(folder));
+        if (!dir.exists() && !dir.mkdirs()) throw new IOException("Arşiv klasörü oluşturulamadı.");
+        File target = uniqueArchiveFile(dir, source.getName());
+        try (FileInputStream in = new FileInputStream(source); java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+            byte[] buffer = new byte[1024 * 256]; int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            out.getFD().sync();
+        } catch (Exception ex) { target.delete(); throw ex; }
+        source.delete();
+        return target;
+    }
+
+private class Bridge {
         private volatile String ytPlaylistState = "idle";
         private volatile String ytPlaylistJson = "";
 
@@ -254,7 +263,7 @@ public class MainActivity extends Activity {
             return f;
         }
 
-        private File finishYtJob(org.json.JSONObject job, File output) throws Exception {
+        private File finishYtJob(org.json.JSONObject job, File output, String folder) throws Exception {
             String mode = job.getString("mode");
             String title = job.optString("title", "Video");
             File downloaded;
@@ -271,11 +280,10 @@ public class MainActivity extends Activity {
                 String cmd = "-y -i " + ffQuote(audio.getAbsolutePath()) + " -vn -c:a libmp3lame -q:a 2 " + ffQuote(downloaded.getAbsolutePath());
                 runFfmpeg(cmd, downloaded); audio.delete();
             } else downloaded = new File(job.getString("path"));
-            if (!publishDownloadedVideo(downloaded)) throw new IOException("Dosya telefonun İndirilenler klasörüne taşınamadı.");
-            return downloaded;
+            return archiveDownloadedVideo(downloaded, folder);
         }
 
-        @JavascriptInterface public boolean startYtDownload(String url, String quality, String format) {
+        @JavascriptInterface public boolean startYtDownload(String url, String quality, String format, String folder) {
             if (ytState.equals("running")) return false;
             ytState = "running"; ytMessage = "Telefonda indirme başlatılıyor…";
             ytExecutor.execute(() -> {
@@ -283,8 +291,8 @@ public class MainActivity extends Activity {
                 try {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
                     String raw = Python.getInstance().getModule("yt_downloader").callAttr("download", url, output.getAbsolutePath(), quality, format).toString();
-                    File downloaded = finishYtJob(new org.json.JSONObject(raw), output);
-                    ytMessage = "İndirme tamamlandı: İndirilenler/YKS Takip/" + downloaded.getName(); ytState = "complete";
+                    File downloaded = finishYtJob(new org.json.JSONObject(raw), output, folder);
+                    ytMessage = "Arşive eklendi: " + cleanFolder(folder) + "/" + downloaded.getName(); ytState = "complete";
                 } catch (Throwable e) { String m=e.getMessage(); ytMessage="Yerel indirme hatası: "+(m==null?e.getClass().getSimpleName():m); ytState="error"; }
             });
             return true;
@@ -307,7 +315,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ytPlaylistState(){return ytPlaylistState;}
         @JavascriptInterface public String ytPlaylistJson(){return ytPlaylistJson;}
 
-        @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex) {
+        @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder) {
             if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
             final String data=ytPlaylistJson; ytState="running"; ytMessage="Playlist indiriliyor…";
             ytExecutor.execute(() -> {
@@ -324,15 +332,15 @@ public class MainActivity extends Activity {
                         ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+title;
                         try {
                             String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),output.getAbsolutePath(),quality,format).toString();
-                            File downloaded=finishYtJob(new org.json.JSONObject(raw),output);
+                            File downloaded=finishYtJob(new org.json.JSONObject(raw),output,folder);
                             success++;
-                            ytMessage="Tamamlandı "+i+" / "+entries.length()+": "+downloaded.getName();
+                            ytMessage="Arşive eklendi: "+downloaded.getName();
                         } catch(Throwable itemError) {
                             failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
                         }
                     }
                     if(failed.isEmpty()) {
-                        ytMessage="Playlist tamamlandı. "+success+" video İndirilenler/YKS Takip klasörüne kaydedildi.";
+                        ytMessage="Playlist tamamlandı. "+success+" video "+cleanFolder(folder)+" klasörüne eklendi.";
                         ytState="complete";
                     } else {
                         StringBuilder summary=new StringBuilder("Playlist bitti: ").append(success).append(" başarılı, ").append(failed.size()).append(" başarısız. ");
@@ -344,7 +352,48 @@ public class MainActivity extends Activity {
             });
             return true;
         }
-        @JavascriptInterface public String ytDownloadState() { return ytState; }
+                @JavascriptInterface public boolean createVideoFolder(String folder) {
+            File dir = new File(videoArchiveRoot(), cleanFolder(folder));
+            return dir.isDirectory() || dir.mkdirs();
+        }
+
+        @JavascriptInterface public String listArchivedVideos() {
+            org.json.JSONArray result = new org.json.JSONArray();
+            try {
+                File root = videoArchiveRoot();
+                File[] folders = root.listFiles();
+                if (folders == null) return result.toString();
+                for (File folder : folders) {
+                    if (!folder.isDirectory()) continue;
+                    File[] files = folder.listFiles();
+                    if (files == null) continue;
+                    for (File file : files) {
+                        if (!file.isFile()) continue;
+                        String name = file.getName().toLowerCase();
+                        if (!(name.endsWith(".mp4") || name.endsWith(".mkv") || name.endsWith(".webm") || name.endsWith(".mov") || name.endsWith(".m4v"))) continue;
+                        org.json.JSONObject item = new org.json.JSONObject();
+                        item.put("id", folder.getName() + "/" + file.getName());
+                        item.put("name", file.getName());
+                        item.put("folder", folder.getName());
+                        item.put("size", file.length());
+                        item.put("uri", Uri.fromFile(file).toString());
+                        result.put(item);
+                    }
+                }
+            } catch (Exception ignored) { }
+            return result.toString();
+        }
+
+        @JavascriptInterface public boolean deleteArchivedVideo(String relative) {
+            try {
+                File root = videoArchiveRoot().getCanonicalFile();
+                File file = new File(root, relative).getCanonicalFile();
+                if (!file.getPath().startsWith(root.getPath() + File.separator) || !file.isFile()) return false;
+                return file.delete();
+            } catch (Exception ex) { return false; }
+        }
+
+@JavascriptInterface public String ytDownloadState() { return ytState; }
         @JavascriptInterface public String ytDownloadMessage() { return ytMessage; }
         @JavascriptInterface public String ytDownloadProgress() {
             try {
