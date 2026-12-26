@@ -312,18 +312,34 @@ public class MainActivity extends Activity {
             final String data=ytPlaylistJson; ytState="running"; ytMessage="Playlist indiriliyor…";
             ytExecutor.execute(() -> {
                 File output=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if(output==null) output=getFilesDir();
+                java.util.ArrayList<String> failed = new java.util.ArrayList<>();
+                int success = 0;
                 try {
                     if(!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
                     org.json.JSONArray entries=new org.json.JSONObject(data).getJSONArray("entries");
                     int first=Math.max(0,Math.min(startIndex,entries.length()-1));
                     for(int i=first;i<entries.length();i++){
                         org.json.JSONObject entry=entries.getJSONObject(i);
-                        ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+entry.optString("title");
-                        String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),output.getAbsolutePath(),quality,format).toString();
-                        File downloaded=finishYtJob(new org.json.JSONObject(raw),output);
-                        ytMessage="Tamamlandı "+(i+1)+"/"+entries.length()+": "+downloaded.getName();
+                        String title=entry.optString("title","Video");
+                        ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+title;
+                        try {
+                            String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),output.getAbsolutePath(),quality,format).toString();
+                            File downloaded=finishYtJob(new org.json.JSONObject(raw),output);
+                            success++;
+                            ytMessage="Tamamlandı "+i+" / "+entries.length()+": "+downloaded.getName();
+                        } catch(Throwable itemError) {
+                            failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
+                        }
                     }
-                    ytMessage="Playlist tamamlandı. "+(entries.length()-first)+" video İndirilenler/YKS Takip klasörüne kaydedildi."; ytState="complete";
+                    if(failed.isEmpty()) {
+                        ytMessage="Playlist tamamlandı. "+success+" video İndirilenler/YKS Takip klasörüne kaydedildi.";
+                        ytState="complete";
+                    } else {
+                        StringBuilder summary=new StringBuilder("Playlist bitti: ").append(success).append(" başarılı, ").append(failed.size()).append(" başarısız. ");
+                        for(int k=0;k<Math.min(failed.size(),5);k++) summary.append("\\n").append(failed.get(k));
+                        if(failed.size()>5) summary.append("\\n+").append(failed.size()-5).append(" video daha başarısız.");
+                        ytMessage=summary.toString(); ytState="complete";
+                    }
                 } catch(Throwable e){String m=e.getMessage();ytMessage="Playlist indirme hatası: "+(m==null?e.getClass().getSimpleName():m);ytState="error";}
             });
             return true;
