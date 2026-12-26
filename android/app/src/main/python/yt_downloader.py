@@ -19,6 +19,7 @@ def _download_one(url, output_dir, template, fmt, hook):
         "format": fmt,
         "outtmpl": os.path.join(output_dir, template),
         "noplaylist": True,
+        "overwrites": False,
         "restrictfilenames": True,
         "quiet": True,
         "no_warnings": True,
@@ -69,19 +70,19 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
         # MP3 needs only the audio stream; Android converts it with FFmpegKit.
         if str(output_format).lower() == "mp3":
             audio = _download_one(
-                url, output_dir, "%(id)s_" + stamp + "_audio.%(ext)s",
+                url, output_dir, "%(title)s.%(ext)s",
                 "bestaudio/best", hook
             )
-            result = {"mode": "mp3", "audio": audio}
+            result = {"mode": "mp3", "audio": audio, "title": os.path.splitext(os.path.basename(audio))[0]}
         else:
             # Prefer a ready-to-play progressive file when one exists.
             try:
                 single = _download_one(
-                    url, output_dir, "%(id)s_" + stamp + "_video.%(ext)s",
+                    url, output_dir, "%(title)s.%(ext)s",
                     "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/best" % height,
                     hook
                 )
-                result = {"mode": "single", "path": single}
+                result = {"mode": "single", "path": single, "title": os.path.splitext(os.path.basename(single))[0]}
             except Exception as progressive_error:
                 # Many videos expose separate video and audio streams only.
                 try:
@@ -93,7 +94,7 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                         url, output_dir, "%(id)s_" + stamp + "_audio.%(ext)s",
                         "bestaudio", hook
                     )
-                    result = {"mode": "merge", "video": video, "audio": audio}
+                    result = {"mode": "merge", "video": video, "audio": audio, "title": os.path.splitext(os.path.basename(video))[0]}
                 except Exception as split_error:
                     raise RuntimeError(
                         "Birleşik veya ayrı akış indirilemedi. Birleşik: %s | Ayrı akış: %s"
@@ -104,3 +105,25 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
     except Exception:
         _write_status(status_path, "ERROR|0|0")
         raise
+
+
+
+def playlist_info(url):
+    """List publicly available playlist entries before the user chooses a start point."""
+    opts = {"extract_flat": "in_playlist", "skip_download": True, "quiet": True,
+            "no_warnings": True, "ignoreerrors": True, "socket_timeout": 30}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    entries = []
+    for entry in (info or {}).get("entries") or []:
+        if not entry:
+            continue
+        vid = entry.get("id")
+        title = entry.get("title") or (vid or "Video")
+        video_url = entry.get("url") or entry.get("webpage_url")
+        if not video_url or not str(video_url).startswith(("http://", "https://")):
+            if not vid:
+                continue
+            video_url = "https://www.youtube.com/watch?v=" + vid
+        entries.append({"id": vid or "", "title": title, "url": video_url})
+    return json.dumps({"title": (info or {}).get("title") or "YouTube Playlist", "entries": entries}, ensure_ascii=False)
