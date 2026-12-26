@@ -12,7 +12,7 @@ def _write_status(path, text):
 def download(url, output_dir, quality="720p"):
     os.makedirs(output_dir, exist_ok=True)
     status_path = os.path.join(output_dir, ".yt_download_status")
-    match = re.search(r"(\\d+)", str(quality))
+    match = re.search(r"(\d+)", str(quality))
     height = int(match.group(1)) if match else 2160
     if str(quality).lower() in ("best", "en iyi"):
         height = 4320
@@ -29,7 +29,11 @@ def download(url, output_dir, quality="720p"):
             _write_status(status_path, "PROCESSING|100|0")
 
     options = {
-        "format": "best[height<=%d]/best" % height,\n        "format_sort": ["res:%d" % height],
+        # Prefer a progressive format at the requested resolution, then fall back
+        # to any combined audio/video format. Do not require MP4: YouTube may only
+        # expose WebM or another container for a particular video.
+        "format": "best[height<=%d]/best" % height,
+        "format_sort": ["res:%d" % height],
         "outtmpl": os.path.join(output_dir, "%(title).160B [%(id)s].%(ext)s"),
         "noplaylist": True,
         "restrictfilenames": True,
@@ -46,7 +50,6 @@ def download(url, output_dir, quality="720p"):
             info = ydl.extract_info(url, download=True)
             path = ydl.prepare_filename(info)
         if not os.path.isfile(path):
-            # Some extractors adjust the final extension.
             base = os.path.splitext(path)[0]
             candidates = [base + ext for ext in (".mp4", ".webm", ".mkv", ".m4a")]
             path = next((p for p in candidates if os.path.isfile(p)), path)
