@@ -174,11 +174,11 @@ public class MainActivity extends Activity {
     }
 
     private static String ffQuote(String value) {
-        return "'" + value.replace("'", "'\\''") + "'";
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     private File runFfmpeg(String command, File output) throws IOException {
-        com.arthenica.ffmpegkit.Session session = FFmpegKit.execute(command);
+        com.arthenica.ffmpegkit.FFmpegSession session = FFmpegKit.execute(command);
         if (!ReturnCode.isSuccess(session.getReturnCode()) || !output.isFile()) {
             String detail = session.getFailStackTrace();
             throw new IOException("FFmpeg işlemi başarısız: " + (detail == null ? session.getReturnCode() : detail));
