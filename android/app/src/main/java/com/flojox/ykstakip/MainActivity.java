@@ -219,47 +219,89 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        private volatile String ytPlaylistState = "idle";
+        private volatile String ytPlaylistJson = "";
+
+        private File uniqueOutput(File dir, String title, String ext) {
+            String base = title == null ? "Video" : title.replaceAll("[\\\\/:*?\\\"<>|]", "_").trim();
+            if (base.isEmpty()) base = "Video";
+            File f = new File(dir, base + ext);
+            int n = 2;
+            while (f.exists()) f = new File(dir, base + " (" + (n++) + ")" + ext);
+            return f;
+        }
+
+        private File finishYtJob(org.json.JSONObject job, File output) throws Exception {
+            String mode = job.getString("mode");
+            String title = job.optString("title", "Video");
+            File downloaded;
+            if ("merge".equals(mode)) {
+                File video = new File(job.getString("video"));
+                File audio = new File(job.getString("audio"));
+                downloaded = uniqueOutput(output, title, ".mkv");
+                String cmd = "-y -i " + ffQuote(video.getAbsolutePath()) + " -i " + ffQuote(audio.getAbsolutePath()) +
+                        " -map 0:v:0 -map 1:a:0 -c copy " + ffQuote(downloaded.getAbsolutePath());
+                runFfmpeg(cmd, downloaded); video.delete(); audio.delete();
+            } else if ("mp3".equals(mode)) {
+                File audio = new File(job.getString("audio"));
+                downloaded = uniqueOutput(output, title, ".mp3");
+                String cmd = "-y -i " + ffQuote(audio.getAbsolutePath()) + " -vn -c:a libmp3lame -q:a 2 " + ffQuote(downloaded.getAbsolutePath());
+                runFfmpeg(cmd, downloaded); audio.delete();
+            } else downloaded = new File(job.getString("path"));
+            if (!publishDownloadedVideo(downloaded)) throw new IOException("Dosya telefonun İndirilenler klasörüne taşınamadı.");
+            return downloaded;
+        }
+
         @JavascriptInterface public boolean startYtDownload(String url, String quality, String format) {
             if (ytState.equals("running")) return false;
-            ytState = "running";
-            ytMessage = "Telefonda indirme başlatılıyor…";
+            ytState = "running"; ytMessage = "Telefonda indirme başlatılıyor…";
             ytExecutor.execute(() -> {
-                File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (output == null) output = getFilesDir();
+                File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if (output == null) output = getFilesDir();
                 try {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
-                    String raw = Python.getInstance().getModule("yt_downloader")
-                            .callAttr("download", url, output.getAbsolutePath(), quality, format).toString();
-                    org.json.JSONObject job = new org.json.JSONObject(raw);
-                    String mode = job.getString("mode");
-                    File downloaded;
-                    if ("merge".equals(mode)) {
-                        File video = new File(job.getString("video"));
-                        File audio = new File(job.getString("audio"));
-                        downloaded = new File(output, "YKS_Takip_" + System.currentTimeMillis() + ".mkv");
-                        String cmd = "-y -i " + ffQuote(video.getAbsolutePath()) +
-                                " -i " + ffQuote(audio.getAbsolutePath()) +
-                                " -map 0:v:0 -map 1:a:0 -c copy " + ffQuote(downloaded.getAbsolutePath());
-                        runFfmpeg(cmd, downloaded);
-                        video.delete(); audio.delete();
-                    } else if ("mp3".equals(mode)) {
-                        File audio = new File(job.getString("audio"));
-                        downloaded = new File(output, "YKS_Takip_" + System.currentTimeMillis() + ".mp3");
-                        String cmd = "-y -i " + ffQuote(audio.getAbsolutePath()) +
-                                " -vn -c:a libmp3lame -q:a 2 " + ffQuote(downloaded.getAbsolutePath());
-                        runFfmpeg(cmd, downloaded);
-                        audio.delete();
-                    } else {
-                        downloaded = new File(job.getString("path"));
+                    String raw = Python.getInstance().getModule("yt_downloader").callAttr("download", url, output.getAbsolutePath(), quality, format).toString();
+                    File downloaded = finishYtJob(new org.json.JSONObject(raw), output);
+                    ytMessage = "İndirme tamamlandı: İndirilenler/YKS Takip/" + downloaded.getName(); ytState = "complete";
+                } catch (Throwable e) { String m=e.getMessage(); ytMessage="Yerel indirme hatası: "+(m==null?e.getClass().getSimpleName():m); ytState="error"; }
+            });
+            return true;
+        }
+
+        @JavascriptInterface public boolean prepareYtPlaylist(String url) {
+            if (ytPlaylistState.equals("loading")) return false;
+            ytPlaylistState="loading"; ytPlaylistJson="";
+            ytExecutor.execute(() -> {
+                try {
+                    if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
+                    ytPlaylistJson=Python.getInstance().getModule("yt_downloader").callAttr("playlist_info",url).toString();
+                    org.json.JSONObject p=new org.json.JSONObject(ytPlaylistJson);
+                    if (p.getJSONArray("entries").length()==0) throw new IOException("Bu bağlantıda listelenebilir video bulunamadı.");
+                    ytPlaylistState="ready";
+                } catch(Throwable e) { ytPlaylistJson=e.getMessage()==null?"Playlist okunamadı.":e.getMessage(); ytPlaylistState="error"; }
+            });
+            return true;
+        }
+        @JavascriptInterface public String ytPlaylistState(){return ytPlaylistState;}
+        @JavascriptInterface public String ytPlaylistJson(){return ytPlaylistJson;}
+
+        @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex) {
+            if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
+            final String data=ytPlaylistJson; ytState="running"; ytMessage="Playlist indiriliyor…";
+            ytExecutor.execute(() -> {
+                File output=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if(output==null) output=getFilesDir();
+                try {
+                    if(!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
+                    org.json.JSONArray entries=new org.json.JSONObject(data).getJSONArray("entries");
+                    int first=Math.max(0,Math.min(startIndex,entries.length()-1));
+                    for(int i=first;i<entries.length();i++){
+                        org.json.JSONObject entry=entries.getJSONObject(i);
+                        ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+entry.optString("title");
+                        String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),output.getAbsolutePath(),quality,format).toString();
+                        File downloaded=finishYtJob(new org.json.JSONObject(raw),output);
+                        ytMessage="Tamamlandı "+(i+1)+"/"+entries.length()+": "+downloaded.getName();
                     }
-                    if (!publishDownloadedVideo(downloaded)) throw new IOException("Dosya telefonun İndirilenler klasörüne taşınamadı.");
-                    ytMessage = "İndirme tamamlandı: İndirilenler/YKS Takip/" + downloaded.getName();
-                    ytState = "complete";
-                } catch (Throwable e) {
-                    String m = e.getMessage();
-                    ytMessage = "Yerel indirme hatası: " + (m == null ? e.getClass().getSimpleName() : m);
-                    ytState = "error";
-                }
+                    ytMessage="Playlist tamamlandı. "+(entries.length()-first)+" video İndirilenler/YKS Takip klasörüne kaydedildi."; ytState="complete";
+                } catch(Throwable e){String m=e.getMessage();ytMessage="Playlist indirme hatası: "+(m==null?e.getClass().getSimpleName():m);ytState="error";}
             });
             return true;
         }
