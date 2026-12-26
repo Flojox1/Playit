@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private final ExecutorService ytExecutor = Executors.newSingleThreadExecutor();
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
+    private volatile File ytActiveStatusFile = null;
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
     static void deliver() {
@@ -408,6 +409,9 @@ private class Bridge {
                         File itemOutput = new File(output, ".playlist_" + i + "_" + System.currentTimeMillis());
                         try {
                             if (!itemOutput.mkdirs() && !itemOutput.isDirectory()) throw new IOException("Geçici indirme klasörü oluşturulamadı.");
+                            // Playlist videosunun gerçek yt-dlp durum dosyasını arayüze bağla.
+                            ytActiveStatusFile = new File(itemOutput, ".yt_download_status");
+                            ytMessage = "Playlist: " + (i+1) + "/" + entries.length() + " · " + title + " hazırlanıyor…";
                             String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),itemOutput.getAbsolutePath(),quality,format).toString();
                             File downloaded=finishYtJob(new org.json.JSONObject(raw),itemOutput,folder);
                             success++;
@@ -415,6 +419,7 @@ private class Bridge {
                         } catch(Throwable itemError) {
                             failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
                         } finally {
+                            ytActiveStatusFile = null;
                             File[] leftovers=itemOutput.listFiles();
                             if(leftovers!=null) for(File leftover:leftovers) leftover.delete();
                             itemOutput.delete();
@@ -505,9 +510,12 @@ private class Bridge {
         @JavascriptInterface public String ytDownloadMessage() { return ytMessage; }
         @JavascriptInterface public String ytDownloadProgress() {
             try {
-                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (dir == null) dir = getFilesDir();
-                File f = new File(dir, ".yt_download_status");
+                File f = ytActiveStatusFile;
+                if (f == null) {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) dir = getFilesDir();
+                    f = new File(dir, ".yt_download_status");
+                }
                 if (!f.isFile()) return ytMessage;
                 byte[] data = new byte[(int)Math.min(f.length(), 512)];
                 try (FileInputStream in = new FileInputStream(f)) { in.read(data); }
