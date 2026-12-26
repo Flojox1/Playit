@@ -16,6 +16,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
+import android.content.ClipData;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -28,6 +30,8 @@ public class MainActivity extends Activity {
     private static boolean askedOverlay;
     private static MainActivity instance;
     private WebView web;
+    private ValueCallback<Uri[]> uploadCallback;
+    private static final int VIDEO_PICK_REQUEST = 2026;
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
     static void deliver() {
@@ -89,7 +93,18 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (uploadCallback != null) uploadCallback.onReceiveValue(null);
+                uploadCallback = callback;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("video/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(Intent.createChooser(pick, "Video seç"), VIDEO_PICK_REQUEST); return true; }
+                catch (RuntimeException ex) { uploadCallback = null; callback.onReceiveValue(null); return false; }
+            }
+        });
         // Yalnızca uygulamanın içindeki sayfa yüklenir.
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/index.html");
@@ -127,6 +142,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == VIDEO_PICK_REQUEST) {
+            if (uploadCallback != null) {
+                Uri[] chosen = null;
+                if (result == RESULT_OK && data != null) {
+                    if (data.getClipData() != null) {
+                        ClipData clip = data.getClipData(); chosen = new Uri[clip.getItemCount()];
+                        for (int i = 0; i < clip.getItemCount(); i++) chosen[i] = clip.getItemAt(i).getUri();
+                    } else if (data.getData() != null) chosen = new Uri[]{data.getData()};
+                }
+                uploadCallback.onReceiveValue(chosen); uploadCallback = null;
+            }
+            return;
+        }
         if (code == 3) { if (Lock.wanted(this)) LockService.start(this); deliver(); }
     }
 
