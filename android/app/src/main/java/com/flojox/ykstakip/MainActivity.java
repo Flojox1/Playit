@@ -20,14 +20,22 @@ import android.webkit.ValueCallback;
 import android.content.ClipData;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.widget.FrameLayout;
 import android.os.Environment;
 import android.content.ContentValues;
 import android.provider.MediaStore;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FilterInputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.view.View;
@@ -144,10 +152,69 @@ public class MainActivity extends Activity {
                     getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
             }
         });
+        // Video arşivi dosyalarını WebView'a güvenli bir uygulama-içi HTTPS adresinden sun.
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return interceptArchiveRequest(request.getUrl(), request.getRequestHeaders());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return interceptArchiveRequest(Uri.parse(url), null);
+            }
+        });
         // Yalnızca uygulamanın içindeki sayfa yüklenir.
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/index.html");
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+    }
+
+    private WebResourceResponse interceptArchiveRequest(Uri uri, Map<String, String> requestHeaders) {
+        if (uri == null || !"appassets.androidplatform.net".equals(uri.getHost()) || !uri.getPath().startsWith("/archive/")) return null;
+        try {
+            String relative = URLDecoder.decode(uri.getEncodedPath().substring("/archive/".length()), "UTF-8");
+            File root = videoArchiveRoot().getCanonicalFile();
+            File file = new File(root, relative).getCanonicalFile();
+            if (!file.getPath().startsWith(root.getPath() + File.separator) || !file.isFile()) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(), null);
+            long length = file.length();
+            long start = 0, end = length - 1;
+            int status = 200;
+            String reason = "OK";
+            String range = null;
+            if (requestHeaders != null) for (Map.Entry<String, String> entry : requestHeaders.entrySet())
+                if ("range".equalsIgnoreCase(entry.getKey())) { range = entry.getValue(); break; }
+            if (range != null && range.startsWith("bytes=")) {
+                String[] bounds = range.substring(6).split("-", 2);
+                start = Long.parseLong(bounds[0]);
+                if (bounds.length > 1 && !bounds[1].isEmpty()) end = Math.min(end, Long.parseLong(bounds[1]));
+                if (start > end || start >= length) return new WebResourceResponse("video/mp4", null, 416, "Range Not Satisfiable", new HashMap<>(), null);
+                status = 206; reason = "Partial Content";
+            }
+            FileInputStream input = new FileInputStream(file);
+            long skipped = 0;
+            while (skipped < start) { long n = input.skip(start - skipped); if (n <= 0) break; skipped += n; }
+            long count = end - start + 1;
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Accept-Ranges", "bytes");
+            headers.put("Content-Length", String.valueOf(count));
+            headers.put("Cache-Control", "no-store");
+            headers.put("Access-Control-Allow-Origin", "*");
+            if (status == 206) headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
+            String name = file.getName().toLowerCase();
+            String mime = name.endsWith(".mp4") || name.endsWith(".m4v") ? "video/mp4" :
+                    name.endsWith(".webm") ? "video/webm" : name.endsWith(".mov") ? "video/quicktime" :
+                    name.endsWith(".mp3") ? "audio/mpeg" : name.endsWith(".mkv") ? "video/x-matroska" : "application/octet-stream";
+            return new WebResourceResponse(mime, null, status, reason, headers, new FilterInputStream(input) {
+                private long remaining = count;
+                @Override public int read() throws IOException { if (remaining <= 0) return -1; int value = super.read(); if (value != -1) remaining--; return value; }
+                @Override public int read(byte[] buffer, int offset, int size) throws IOException {
+                    if (remaining <= 0) return -1;
+                    int n = super.read(buffer, offset, (int)Math.min(size, remaining));
+                    if (n > 0) remaining -= n;
+                    return n;
+                }
+            });
+        } catch (Exception ex) {
+            return new WebResourceResponse("text/plain", "UTF-8", 500, "Archive Error", new HashMap<>(), null);
+        }
     }
 
     private void showUnlockDialog() {
@@ -270,10 +337,18 @@ private class Bridge {
             if ("merge".equals(mode)) {
                 File video = new File(job.getString("video"));
                 File audio = new File(job.getString("audio"));
-                downloaded = uniqueOutput(output, title, ".mkv");
-                String cmd = "-y -i " + ffQuote(video.getAbsolutePath()) + " -i " + ffQuote(audio.getAbsolutePath()) +
-                        " -map 0:v:0 -map 1:a:0 -c copy " + ffQuote(downloaded.getAbsolutePath());
-                runFfmpeg(cmd, downloaded); video.delete(); audio.delete();
+                downloaded = uniqueOutput(output, title, ".mp4");
+                String inputs = "-y -i " + ffQuote(video.getAbsolutePath()) + " -i " + ffQuote(audio.getAbsolutePath()) +
+                        " -map 0:v:0 -map 1:a:0 ";
+                try {
+                    String cmd = inputs + "-c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart " + ffQuote(downloaded.getAbsolutePath());
+                    runFfmpeg(cmd, downloaded);
+                } catch (Exception h264Error) {
+                    downloaded.delete();
+                    String cmd = inputs + "-c:v mpeg4 -q:v 3 -c:a aac -b:a 128k -movflags +faststart " + ffQuote(downloaded.getAbsolutePath());
+                    runFfmpeg(cmd, downloaded);
+                }
+                video.delete(); audio.delete();
             } else if ("mp3".equals(mode)) {
                 File audio = new File(job.getString("audio"));
                 downloaded = uniqueOutput(output, title, ".mp3");
@@ -409,7 +484,7 @@ private class Bridge {
                         item.put("name", file.getName());
                         item.put("folder", folder.getName());
                         item.put("size", file.length());
-                        item.put("uri", Uri.fromFile(file).toString());
+                        item.put("uri", "https://appassets.androidplatform.net/archive/" + Uri.encode(item.getString("id"), "/"));
                         result.put(item);
                     }
                 }
