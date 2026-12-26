@@ -299,7 +299,7 @@ private class Bridge {
         }
 
         @JavascriptInterface public boolean prepareYtPlaylist(String url) {
-            if (ytPlaylistState.equals("loading")) return false;
+            if (ytPlaylistState.equals("loading") || ytPlaylistState.equals("downloading")) return false;
             ytPlaylistState="loading"; ytPlaylistJson="";
             ytExecutor.execute(() -> {
                 try {
