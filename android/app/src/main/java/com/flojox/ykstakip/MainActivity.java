@@ -24,6 +24,8 @@ import android.widget.FrameLayout;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
 
 public class MainActivity extends Activity {
     static boolean visible;
@@ -158,6 +160,15 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface public String ytDlpStatus() {
+            try {
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
+                return Python.getInstance().getModule("yt_probe").callAttr("status").toString();
+            } catch (Throwable e) {
+                String message = e.getMessage();
+                return "Motor başlatılamadı: " + (message == null ? e.getClass().getSimpleName() : message);
+            }
+        }
         @JavascriptInterface public void run(double elapsed) {
             send((long) elapsed, true);
             // Yalnızca yeni başlatırken sor, uygulama açılırken değil.
