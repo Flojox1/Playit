@@ -19,6 +19,8 @@ _NETWORK_ERRORS = (
     "No address associated with hostname", "Temporary failure in name resolution",
     "Network is unreachable", "Connection reset", "Connection aborted",
     "Connection refused", "timed out", "TransportError",
+    # YouTube ara sıra 403 verir; her denemede adresler yeniden alınır.
+    "HTTP Error 403",
 )
 
 
@@ -90,10 +92,11 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
     try:
         # MP3 needs only the audio stream; Android converts it with FFmpegKit.
         if str(output_format).lower() == "mp3":
-            audio = _download_one(
-                url, output_dir, "%(title)s.%(ext)s",
-                "bestaudio/best", hook
-            )
+            try:
+                audio = _download_one(url, output_dir, "%(title)s.%(ext)s", "bestaudio/best", hook)
+            except Exception:
+                audio = _download_one(url, output_dir, "%(title)s_hls.%(ext)s",
+                                      "bestaudio[protocol^=m3u8]/best[protocol^=m3u8]", hook)
             result = {"mode": "mp3", "audio": audio, "title": os.path.splitext(os.path.basename(audio))[0]}
         else:
             # Uygulamada JavaScript motoru yok. tv / web istemcileri onsuz çalışmadığı için
@@ -130,6 +133,23 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                     }
                 except Exception as split_error:
                     attempts.append("ayrı akış: %s" % split_error)
+            if result is None:
+                # Son çare: aynı istemcinin HLS (parçalı) akışları.
+                try:
+                    video = _download_one(
+                        url, output_dir, "%(title)s_hls_video.%(ext)s",
+                        "bestvideo[protocol^=m3u8][height<=%d]/best[protocol^=m3u8][height<=%d]" % (height, height), hook
+                    )
+                    audio = _download_one(
+                        url, output_dir, "%(title)s_hls_audio.%(ext)s",
+                        "bestaudio[protocol^=m3u8]/best[protocol^=m3u8]", hook
+                    )
+                    result = {
+                        "mode": "merge", "video": video, "audio": audio,
+                        "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_hls_video")
+                    }
+                except Exception as hls_error:
+                    attempts.append("HLS: %s" % hls_error)
             if result is None:
                 # Ayrıntılı hata playlist'teki tek bir videonun neden atlandığını gösterir.
                 raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts))
