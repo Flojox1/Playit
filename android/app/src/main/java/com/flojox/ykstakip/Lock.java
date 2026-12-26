@@ -75,25 +75,7 @@ final class Lock {
     static boolean anyOn(Context c) { return timeOpen(c) || goal(c) > 0 || dailyOn(c); }
     static void unlockAll(Context c) { clear(c); setGoal(c, 0); setDaily(c, false, 0); }
 
-    static Set<String> netBlocked(Context c) { return new HashSet<>(prefs(c).getStringSet("netApps", new HashSet<>())); }
     static boolean locked(Context c) { return timeOpen(c) || goalOpen(c) || dailyOpen(c); }
-    static void setNetBlocked(Context c, String json) {
-        try {
-            JSONArray a = new JSONArray(json);
-            // Kilit açıkken uygulama eklenebilir ama çıkarılamaz.
-            Set<String> s = timeOpen(c) || goalOpen(c) || dailyOn(c) ? netBlocked(c) : new HashSet<>();
-            for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
-            prefs(c).edit().putStringSet("netApps", s).apply();
-        } catch (JSONException ignored) { }
-    }
-
-    static boolean noNet(Context c) { return prefs(c).getBoolean("noNet", false); }
-    static void setNoNet(Context c, boolean on) { prefs(c).edit().putBoolean("noNet", on).apply(); }
-    static boolean a11yOn(Context c) {
-        String s = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return s != null && s.contains(c.getPackageName() + "/" + BlockService.class.getName());
-    }
-
     static long until(Context c) { return prefs(c).getLong("until", 0); }
     static Set<String> blocked(Context c) { return new HashSet<>(prefs(c).getStringSet("apps", new HashSet<>())); }
     static void clear(Context c) { prefs(c).edit().remove("until").apply(); }
@@ -180,17 +162,17 @@ final class Lock {
     static String info(Context c) {
         try {
             PackageManager pm = c.getPackageManager();
-            Set<String> chosen = blocked(c), net = netBlocked(c), safe = safe(c);
+            Set<String> chosen = blocked(c), safe = safe(c);
             Map<String, JSONObject> byName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             for (ResolveInfo r : pm.queryIntentActivities(launcher, 0)) {
                 String p = r.activityInfo.packageName;
                 if (safe.contains(p)) continue;
                 String n = r.loadLabel(pm).toString();
-                byName.put(n + " " + p, new JSONObject().put("p", p).put("n", n).put("on", chosen.contains(p)).put("net", net.contains(p)));
+                byName.put(n + " " + p, new JSONObject().put("p", p).put("n", n).put("on", chosen.contains(p)));
             }
             return new JSONObject().put("usage", usageAllowed(c)).put("draw", Settings.canDrawOverlays(c))
-                    .put("noNet", noNet(c)).put("a11y", a11yOn(c)).put("vpn", android.net.VpnService.prepare(c) == null).put("pw", hasPassword(c)).put("daily", new JSONObject().put("on", dailyOn(c)).put("min", dailyMin(c)).put("open", dailyOpen(c))).put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
+                    .put("pw", hasPassword(c)).put("daily", new JSONObject().put("on", dailyOn(c)).put("min", dailyMin(c)).put("open", dailyOpen(c))).put("until", until(c)).put("goal", goal(c)).put("done", studied(c) / 60000).put("apps", new JSONArray(byName.values())).toString();
         } catch (JSONException e) {
             return "null";
         }
