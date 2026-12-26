@@ -342,12 +342,18 @@ private class Bridge {
                 String inputs = "-y -i " + ffQuote(video.getAbsolutePath()) + " -i " + ffQuote(audio.getAbsolutePath()) +
                         " -map 0:v:0 -map 1:a:0 ";
                 try {
+                    // Önce yeniden kodlamadan birleştir (saniyeler sürer).
+                    runFfmpeg(inputs + "-c copy -movflags +faststart " + ffQuote(downloaded.getAbsolutePath()), downloaded);
+                } catch (Exception copyError) {
+                downloaded.delete();
+                try {
                     String cmd = inputs + "-c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart " + ffQuote(downloaded.getAbsolutePath());
                     runFfmpeg(cmd, downloaded);
                 } catch (Exception h264Error) {
                     downloaded.delete();
                     String cmd = inputs + "-c:v mpeg4 -q:v 3 -c:a aac -b:a 128k -movflags +faststart " + ffQuote(downloaded.getAbsolutePath());
                     runFfmpeg(cmd, downloaded);
+                }
                 }
                 video.delete(); audio.delete();
             } else if ("mp3".equals(mode)) {
@@ -526,6 +532,8 @@ private class Bridge {
                 String[] parts = new String(data, java.nio.charset.StandardCharsets.UTF_8).trim().split("\\|");
                 if (parts.length >= 2 && "DOWNLOADING".equals(parts[0])) return "Telefona indiriliyor… %" + parts[1];
                 if (parts.length >= 1 && "PROCESSING".equals(parts[0])) return "Dosya hazırlanıyor…";
+                if (parts.length >= 1 && "CONNECTING".equals(parts[0])) return "YouTube'a bağlanılıyor…";
+                if (parts.length >= 2 && "RETRY".equals(parts[0])) return "Bağlantı sorunu, yeniden denenecek (" + parts[1] + "/3)…";
                 return ytMessage;
             } catch (Exception ignored) { return ytMessage; }
         }

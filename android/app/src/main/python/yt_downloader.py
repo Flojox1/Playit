@@ -24,12 +24,15 @@ _NETWORK_ERRORS = (
 
 def _download_one(url, output_dir, template, fmt, hook):
     """Ağ kısa süreli koparsa bekleyip yeniden dener; diğer hataları hemen iletir."""
-    for delay in (5, 15, 30, None):
+    status_path = os.path.join(output_dir, ".yt_download_status")
+    for attempt, delay in enumerate((5, 15, 30, None), 1):
+        _write_status(status_path, "CONNECTING|0|0")
         try:
             return _download_once(url, output_dir, template, fmt, hook)
         except Exception as error:
             if delay is None or not any(text in str(error) for text in _NETWORK_ERRORS):
                 raise
+            _write_status(status_path, "RETRY|%d|0" % attempt)
             time.sleep(delay)
 
 
@@ -110,13 +113,16 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                 attempts.append("birleşik: %s" % progressive_error)
             if result is None:
                 try:
+                    video_format = "bestvideo[height<=%d]/bestvideo" % height
+                    if height <= 1080:
+                        video_format = "bestvideo[height<=%d][vcodec^=avc1]/" % height + video_format
                     video = _download_one(
                         url, output_dir, "%(title)s_video.%(ext)s",
-                        "bestvideo[height<=%d]/bestvideo" % height, hook
+                        video_format, hook
                     )
                     audio = _download_one(
                         url, output_dir, "%(title)s_audio.%(ext)s",
-                        "bestaudio/best", hook
+                        "bestaudio[ext=m4a]/bestaudio/best", hook
                     )
                     result = {
                         "mode": "merge", "video": video, "audio": audio,
