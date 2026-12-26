@@ -419,6 +419,8 @@ private class Bridge {
                         org.json.JSONObject entry=entries.getJSONObject(i);
                         String title=entry.optString("title","Video");
                         ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+title;
+                        // YouTube'u peş peşe isteklerle zorlamamak için videolar arasında kısa ara.
+                        if (i > first) Thread.sleep(10000);
                         File itemOutput = new File(output, ".playlist_" + i + "_" + System.currentTimeMillis());
                         try {
                             if (!itemOutput.mkdirs() && !itemOutput.isDirectory()) throw new IOException("Geçici indirme klasörü oluşturulamadı.");
@@ -433,6 +435,11 @@ private class Bridge {
                         } catch(Throwable itemError) {
                             ytFailed++;
                             failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
+                            // Bot engeli varsa kalan videolar da düşer; listeyi burada durdur.
+                            if (itemError.getMessage()!=null && itemError.getMessage().contains("bot kontrolü")) {
+                                failed.add("Liste durduruldu. Sonra " + (i+1) + ". videodan devam et.");
+                                break;
+                            }
                         } finally {
                             ytActiveStatusFile = null;
                             File[] leftovers=itemOutput.listFiles();

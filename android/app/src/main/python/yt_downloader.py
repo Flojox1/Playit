@@ -24,6 +24,10 @@ _NETWORK_ERRORS = (
 )
 
 
+class BotBlocked(BaseException):
+    """BaseException: alttaki yedek denemelerin 'except Exception' blokları yakalamasın."""
+
+
 def _download_one(url, output_dir, template, fmt, hook):
     """Ağ kısa süreli koparsa bekleyip yeniden dener; diğer hataları hemen iletir."""
     status_path = os.path.join(output_dir, ".yt_download_status")
@@ -32,6 +36,8 @@ def _download_one(url, output_dir, template, fmt, hook):
         try:
             return _download_once(url, output_dir, template, fmt, hook)
         except Exception as error:
+            if "not a bot" in str(error):
+                raise BotBlocked("YouTube bağlantını geçici olarak engelledi (bot kontrolü). Birkaç saat sonra tekrar dene.")
             if delay is None or not any(text in str(error) for text in _NETWORK_ERRORS):
                 raise
             _write_status(status_path, "RETRY|%d|0" % attempt)
@@ -157,6 +163,9 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                 raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts))
         _write_status(status_path, "COMPLETE|100|0")
         return json.dumps(result, ensure_ascii=False)
+    except BotBlocked as blocked:
+        _write_status(status_path, "ERROR|0|0")
+        raise RuntimeError(str(blocked))
     except Exception:
         _write_status(status_path, "ERROR|0|0")
         raise
