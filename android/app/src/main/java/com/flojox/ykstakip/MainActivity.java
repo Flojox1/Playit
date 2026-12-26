@@ -362,6 +362,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtDownload(String url, String quality, String format, String folder) {
             if (ytState.equals("running")) return false;
             ytState = "running"; ytMessage = "Telefonda indirme başlatılıyor…";
+            DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if (output == null) output = getFilesDir();
                 try {
@@ -370,6 +371,7 @@ private class Bridge {
                     File downloaded = finishYtJob(new org.json.JSONObject(raw), output, folder);
                     ytMessage = "Arşive eklendi: " + cleanFolder(folder) + "/" + downloaded.getName(); ytState = "complete";
                 } catch (Throwable e) { String m=e.getMessage(); ytMessage="Yerel indirme hatası: "+(m==null?e.getClass().getSimpleName():m); ytState="error"; }
+                finally { DownloadService.end(); }
             });
             return true;
         }
@@ -394,6 +396,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder) {
             if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
             final String data=ytPlaylistJson; ytState="running"; ytPlaylistState="downloading"; ytMessage="Playlist indiriliyor…";
+            DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File output=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if(output==null) output=getFilesDir();
                 java.util.ArrayList<String> failed = new java.util.ArrayList<>();
@@ -435,6 +438,7 @@ private class Bridge {
                         ytMessage=summary.toString(); ytPlaylistState="complete"; ytState="complete";
                     }
                 } catch(Throwable e){String m=e.getMessage();ytMessage="Playlist indirme hatası: "+(m==null?e.getClass().getSimpleName():m);ytPlaylistState="error";ytState="error";}
+                finally { DownloadService.end(); }
             });
             return true;
         }

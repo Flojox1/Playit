@@ -3,6 +3,7 @@ import glob
 import json
 import os
 import re
+import time
 import yt_dlp
 
 
@@ -14,7 +15,25 @@ def _write_status(path, text):
         pass
 
 
-def _download_one(url, output_dir, template, fmt, hook, extractor_args=None):
+_NETWORK_ERRORS = (
+    "No address associated with hostname", "Temporary failure in name resolution",
+    "Network is unreachable", "Connection reset", "Connection aborted",
+    "Connection refused", "timed out", "TransportError",
+)
+
+
+def _download_one(url, output_dir, template, fmt, hook):
+    """Ağ kısa süreli koparsa bekleyip yeniden dener; diğer hataları hemen iletir."""
+    for delay in (5, 15, 30, None):
+        try:
+            return _download_once(url, output_dir, template, fmt, hook)
+        except Exception as error:
+            if delay is None or not any(text in str(error) for text in _NETWORK_ERRORS):
+                raise
+            time.sleep(delay)
+
+
+def _download_once(url, output_dir, template, fmt, hook):
     options = {
         "format": fmt,
         "outtmpl": os.path.join(output_dir, template),
@@ -27,7 +46,6 @@ def _download_one(url, output_dir, template, fmt, hook, extractor_args=None):
         "socket_timeout": 30,
         "retries": 3,
         "fragment_retries": 3,
-        **({"extractor_args": extractor_args} if extractor_args else {}),
     }
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
@@ -66,7 +84,6 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
             _write_status(status_path, "PROCESSING|100|0")
 
     _write_status(status_path, "STARTING|0|0")
-    stamp = str(int(__import__("time").time() * 1000))
     try:
         # MP3 needs only the audio stream; Android converts it with FFmpegKit.
         if str(output_format).lower() == "mp3":
@@ -76,62 +93,40 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
             )
             result = {"mode": "mp3", "audio": audio, "title": os.path.splitext(os.path.basename(audio))[0]}
         else:
-            # YouTube bazı oturumlarda standart web/android istemcilerine format vermiyor.
-            # TV istemcisi PO Token istemeden kullanılabilen bir alternatif sunabilir;
-            # web_embedded ise yalnızca gömülmesine izin verilen videolarda çalışır.
+            # Uygulamada JavaScript motoru yok. tv / web istemcileri onsuz çalışmadığı için
+            # yalnızca yt-dlp'nin varsayılan (JS gerektirmeyen) istemcisi kullanılır.
             attempts = []
-            profiles = [
-                ("tv", {"youtube": {"player_client": ["tv"]}}),
-                ("web_embedded", {"youtube": {"player_client": ["web_embedded"]}}),
-                ("default", None),
-                ("web_safari", {"youtube": {"player_client": ["web_safari"]}}),
-            ]
             result = None
-            for profile_name, extractor_args in profiles:
-                suffix = "" if profile_name == "default" else "_" + profile_name
-                try:
-                    # Önce tek parça ses+video akışı.
-                    single = _download_one(
-                        url, output_dir, "%(title)s" + suffix + ".%(ext)s",
-                        "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]" % height,
-                        hook, extractor_args
-                    )
-                    result = {"mode": "single", "path": single,
-                              "title": os.path.splitext(os.path.basename(single))[0].removesuffix(suffix)}
-                    break
-                except Exception as progressive_error:
-                    attempts.append("%s birleşik: %s" % (profile_name, progressive_error))
+            try:
+                # Önce tek parça ses+video akışı.
+                single = _download_one(
+                    url, output_dir, "%(title)s.%(ext)s",
+                    "best[height<=%d][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]" % height,
+                    hook
+                )
+                result = {"mode": "single", "path": single,
+                          "title": os.path.splitext(os.path.basename(single))[0]}
+            except Exception as progressive_error:
+                attempts.append("birleşik: %s" % progressive_error)
+            if result is None:
                 try:
                     video = _download_one(
-                        url, output_dir, "%(title)s" + suffix + "_video.%(ext)s",
-                        "bestvideo[height<=%d]/bestvideo" % height, hook, extractor_args
+                        url, output_dir, "%(title)s_video.%(ext)s",
+                        "bestvideo[height<=%d]/bestvideo" % height, hook
                     )
                     audio = _download_one(
-                        url, output_dir, "%(title)s" + suffix + "_audio.%(ext)s",
-                        "bestaudio/best", hook, extractor_args
+                        url, output_dir, "%(title)s_audio.%(ext)s",
+                        "bestaudio/best", hook
                     )
                     result = {
                         "mode": "merge", "video": video, "audio": audio,
-                        "title": os.path.splitext(os.path.basename(video))[0].removesuffix(suffix + "_video")
+                        "title": os.path.splitext(os.path.basename(video))[0].removesuffix("_video")
                     }
-                    break
                 except Exception as split_error:
-                    attempts.append("%s ayrı akış: %s" % (profile_name, split_error))
-                # Safari istemcisi bazı videolarda yalnızca HLS döndürür.
-                if profile_name == "web_safari":
-                    try:
-                        hls = _download_one(
-                            url, output_dir, "%(title)s" + suffix + "_hls.%(ext)s",
-                            "best[protocol^=m3u8][vcodec!=none]/best[protocol^=m3u8]", hook, extractor_args
-                        )
-                        result = {"mode": "single", "path": hls,
-                                  "title": os.path.splitext(os.path.basename(hls))[0].removesuffix(suffix + "_hls")}
-                        break
-                    except Exception as hls_error:
-                        attempts.append("%s HLS: %s" % (profile_name, hls_error))
+                    attempts.append("ayrı akış: %s" % split_error)
             if result is None:
                 # Ayrıntılı hata playlist'teki tek bir videonun neden atlandığını gösterir.
-                raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts[-9:]))
+                raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts))
         _write_status(status_path, "COMPLETE|100|0")
         return json.dumps(result, ensure_ascii=False)
     except Exception:
