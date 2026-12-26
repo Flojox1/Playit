@@ -34,6 +34,8 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import com.chaquo.python.Python;
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.chaquo.python.android.AndroidPlatform;
 
 public class MainActivity extends Activity {
@@ -171,10 +173,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String ffQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private File runFfmpeg(String command, File output) throws IOException {
+        com.arthenica.ffmpegkit.Session session = FFmpegKit.execute(command);
+        if (!ReturnCode.isSuccess(session.getReturnCode()) || !output.isFile()) {
+            String detail = session.getFailStackTrace();
+            throw new IOException("FFmpeg işlemi başarısız: " + (detail == null ? session.getReturnCode() : detail));
+        }
+        return output;
+    }
+
     private boolean publishDownloadedVideo(File source) {
         if (source == null || !source.isFile()) return false;
-        String mime = source.getName().toLowerCase().endsWith(".mp4") ? "video/mp4" :
-                (source.getName().toLowerCase().endsWith(".webm") ? "video/webm" : "video/*");
+        String lowerName = source.getName().toLowerCase();
+        String mime = lowerName.endsWith(".mp3") ? "audio/mpeg" :
+                (lowerName.endsWith(".mp4") ? "video/mp4" :
+                (lowerName.endsWith(".webm") ? "video/webm" :
+                (lowerName.endsWith(".mkv") ? "video/x-matroska" : "video/*")));
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, source.getName());
         values.put(MediaStore.Downloads.MIME_TYPE, mime);
@@ -203,11 +221,6 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public boolean startYtDownload(String url, String quality, String format) {
             if (ytState.equals("running")) return false;
-            if ("mp3".equalsIgnoreCase(format)) {
-                ytState = "error";
-                ytMessage = "MP3 dönüştürme için FFmpeg henüz APK'ye eklenmedi. MP4 video seç.";
-                return false;
-            }
             ytState = "running";
             ytMessage = "Telefonda indirme başlatılıyor…";
             ytExecutor.execute(() -> {
@@ -215,9 +228,30 @@ public class MainActivity extends Activity {
                 if (output == null) output = getFilesDir();
                 try {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
-                    String result = Python.getInstance().getModule("yt_downloader")
-                            .callAttr("download", url, output.getAbsolutePath(), quality).toString();
-                    File downloaded = new File(result);
+                    String raw = Python.getInstance().getModule("yt_downloader")
+                            .callAttr("download", url, output.getAbsolutePath(), quality, format).toString();
+                    org.json.JSONObject job = new org.json.JSONObject(raw);
+                    String mode = job.getString("mode");
+                    File downloaded;
+                    if ("merge".equals(mode)) {
+                        File video = new File(job.getString("video"));
+                        File audio = new File(job.getString("audio"));
+                        downloaded = new File(output, "YKS_Takip_" + System.currentTimeMillis() + ".mkv");
+                        String cmd = "-y -i " + ffQuote(video.getAbsolutePath()) +
+                                " -i " + ffQuote(audio.getAbsolutePath()) +
+                                " -map 0:v:0 -map 1:a:0 -c copy " + ffQuote(downloaded.getAbsolutePath());
+                        runFfmpeg(cmd, downloaded);
+                        video.delete(); audio.delete();
+                    } else if ("mp3".equals(mode)) {
+                        File audio = new File(job.getString("audio"));
+                        downloaded = new File(output, "YKS_Takip_" + System.currentTimeMillis() + ".mp3");
+                        String cmd = "-y -i " + ffQuote(audio.getAbsolutePath()) +
+                                " -vn -c:a libmp3lame -q:a 2 " + ffQuote(downloaded.getAbsolutePath());
+                        runFfmpeg(cmd, downloaded);
+                        audio.delete();
+                    } else {
+                        downloaded = new File(job.getString("path"));
+                    }
                     if (!publishDownloadedVideo(downloaded)) throw new IOException("Dosya telefonun İndirilenler klasörüne taşınamadı.");
                     ytMessage = "İndirme tamamlandı: İndirilenler/YKS Takip/" + downloaded.getName();
                     ytState = "complete";

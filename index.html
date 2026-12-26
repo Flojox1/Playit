@@ -242,7 +242,6 @@ async function downloadVideo(){
   if(!window.Android){msg='YouTube indirme yalnızca Android APK içindeki yerel motorla kullanılabilir.';render();return}
   const quality=$('#videoQuality')?.value||'720p',format=$('#videoFormat')?.value||'mp4';
   const status=$('#ytLocalStatus');
-  if(format==='mp3'){msg='MP3 dönüştürme henüz eklenmedi. MP4 video seç.';render();return}
   try{
    if(!Android.startYtDownload(u.href,quality,format)){msg=Android.ytDownloadMessage()||'İndirme başlatılamadı.';render();return}
   }catch(e){msg='Telefondaki indirme motoru başlatılamadı: '+(e.message||String(e));render();return}
