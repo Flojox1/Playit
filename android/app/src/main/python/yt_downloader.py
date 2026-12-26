@@ -29,7 +29,7 @@ def download(url, output_dir, quality="720p"):
             _write_status(status_path, "PROCESSING|100|0")
 
     options = {
-        "format": "best[ext=mp4][height<=%d]/best[height<=%d]/best" % (height, height),
+        "format": "best[height<=%d]/best" % height,\n        "format_sort": ["res:%d" % height],
         "outtmpl": os.path.join(output_dir, "%(title).160B [%(id)s].%(ext)s"),
         "noplaylist": True,
         "restrictfilenames": True,
