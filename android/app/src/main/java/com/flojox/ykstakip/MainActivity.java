@@ -21,6 +21,15 @@ import android.content.ClipData;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.os.Environment;
+import android.content.ContentValues;
+import android.provider.MediaStore;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -34,6 +43,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> uploadCallback;
     private static final int VIDEO_PICK_REQUEST = 2026;
+    private final ExecutorService ytExecutor = Executors.newSingleThreadExecutor();
+    private volatile String ytState = "idle";
+    private volatile String ytMessage = "";
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
     static void deliver() {
@@ -159,7 +171,80 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean publishDownloadedVideo(File source) {
+        if (source == null || !source.isFile()) return false;
+        String mime = source.getName().toLowerCase().endsWith(".mp4") ? "video/mp4" :
+                (source.getName().toLowerCase().endsWith(".webm") ? "video/webm" : "video/*");
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, source.getName());
+        values.put(MediaStore.Downloads.MIME_TYPE, mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/YKS Takip");
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) return false;
+        try (FileInputStream in = new FileInputStream(source);
+             OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) throw new IOException("İndirilen dosya Downloads klasörüne aktarılamadı.");
+            byte[] buffer = new byte[1024 * 256];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            out.flush();
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Downloads.IS_PENDING, 0);
+            getContentResolver().update(uri, done, null, null);
+            source.delete();
+            return true;
+        } catch (Exception e) {
+            getContentResolver().delete(uri, null, null);
+            return false;
+        }
+    }
+
     private class Bridge {
+        @JavascriptInterface public boolean startYtDownload(String url, String quality, String format) {
+            if (ytState.equals("running")) return false;
+            if ("mp3".equalsIgnoreCase(format)) {
+                ytState = "error";
+                ytMessage = "MP3 dönüştürme için FFmpeg henüz APK'ye eklenmedi. MP4 video seç.";
+                return false;
+            }
+            ytState = "running";
+            ytMessage = "Telefonda indirme başlatılıyor…";
+            ytExecutor.execute(() -> {
+                File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (output == null) output = getFilesDir();
+                try {
+                    if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
+                    String result = Python.getInstance().getModule("yt_downloader")
+                            .callAttr("download", url, output.getAbsolutePath(), quality).toString();
+                    File downloaded = new File(result);
+                    if (!publishDownloadedVideo(downloaded)) throw new IOException("Dosya telefonun İndirilenler klasörüne taşınamadı.");
+                    ytMessage = "İndirme tamamlandı: İndirilenler/YKS Takip/" + downloaded.getName();
+                    ytState = "complete";
+                } catch (Throwable e) {
+                    String m = e.getMessage();
+                    ytMessage = "Yerel indirme hatası: " + (m == null ? e.getClass().getSimpleName() : m);
+                    ytState = "error";
+                }
+            });
+            return true;
+        }
+        @JavascriptInterface public String ytDownloadState() { return ytState; }
+        @JavascriptInterface public String ytDownloadMessage() { return ytMessage; }
+        @JavascriptInterface public String ytDownloadProgress() {
+            try {
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) dir = getFilesDir();
+                File f = new File(dir, ".yt_download_status");
+                if (!f.isFile()) return ytMessage;
+                byte[] data = new byte[(int)Math.min(f.length(), 512)];
+                try (FileInputStream in = new FileInputStream(f)) { in.read(data); }
+                String[] parts = new String(data, java.nio.charset.StandardCharsets.UTF_8).trim().split("\\|");
+                if (parts.length >= 2 && "DOWNLOADING".equals(parts[0])) return "Telefona indiriliyor… %" + parts[1];
+                if (parts.length >= 1 && "PROCESSING".equals(parts[0])) return "Dosya hazırlanıyor…";
+                return ytMessage;
+            } catch (Exception ignored) { return ytMessage; }
+        }
         @JavascriptInterface public String ytDlpStatus() {
             try {
                 if (!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
