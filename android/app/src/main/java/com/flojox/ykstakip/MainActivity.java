@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private static boolean askedOverlay;
     private static MainActivity instance;
     private WebView web;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
     private ValueCallback<Uri[]> uploadCallback;
     private static final int VIDEO_PICK_REQUEST = 2026;
     private final ExecutorService ytExecutor = Executors.newSingleThreadExecutor();
@@ -119,6 +121,27 @@ public class MainActivity extends Activity {
                 pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try { startActivityForResult(Intent.createChooser(pick, "Video seç"), VIDEO_PICK_REQUEST); return true; }
                 catch (RuntimeException ex) { uploadCallback = null; callback.onReceiveValue(null); return false; }
+            }
+
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) { callback.onCustomViewHidden(); return; }
+                customView = view;
+                customViewCallback = callback;
+                ((FrameLayout) web.getParent()).addView(view, new FrameLayout.LayoutParams(-1, -1));
+                web.setVisibility(View.GONE);
+                if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null)
+                    getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+            }
+
+            @Override public void onHideCustomView() {
+                if (customView == null) return;
+                ((FrameLayout) web.getParent()).removeView(customView);
+                customView = null;
+                web.setVisibility(View.VISIBLE);
+                if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+                customViewCallback = null;
+                if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null)
+                    getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
             }
         });
         // Yalnızca uygulamanın içindeki sayfa yüklenir.
