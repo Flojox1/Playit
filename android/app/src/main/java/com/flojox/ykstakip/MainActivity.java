@@ -63,8 +63,8 @@ public class MainActivity extends Activity {
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
     private volatile int ytDone = 0, ytFailed = 0, ytTotal = 0;
-    private static final int PARALLEL_DOWNLOADS = 3;
-    private final AtomicReferenceArray<File> ytSlots = new AtomicReferenceArray<>(PARALLEL_DOWNLOADS);
+    private static final int MAX_PARALLEL = 5;
+    private final AtomicReferenceArray<File> ytSlots = new AtomicReferenceArray<>(MAX_PARALLEL);
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
     static void deliver() {
@@ -407,7 +407,7 @@ private class Bridge {
         @JavascriptInterface public String ytPlaylistState(){return ytPlaylistState;}
         @JavascriptInterface public String ytPlaylistJson(){return ytPlaylistJson;}
 
-        @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder) {
+        @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder,int parallel) {
             if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
             final String data=ytPlaylistJson; ytState="running"; ytPlaylistState="downloading"; ytMessage="Playlist indiriliyor…";
             ytDone = 0; ytFailed = 0; ytTotal = 0;
@@ -424,8 +424,9 @@ private class Bridge {
                     int first=Math.max(0,Math.min(startIndex,entries.length()-1));
                     ytTotal=entries.length()-first;
                     final AtomicInteger next = new AtomicInteger(first);
-                    ExecutorService pool = Executors.newFixedThreadPool(PARALLEL_DOWNLOADS);
-                    for(int w=0;w<PARALLEL_DOWNLOADS;w++){
+                    final int workers = Math.max(1, Math.min(parallel, MAX_PARALLEL));
+                    ExecutorService pool = Executors.newFixedThreadPool(workers);
+                    for(int w=0;w<workers;w++){
                         final int slot=w;
                         pool.execute(() -> downloadWorker(slot, entries, next, blocked, failed, output, quality, format, folder));
                     }
@@ -578,7 +579,7 @@ private class Bridge {
         @JavascriptInterface public String ytDownloadCounts() { return ytDone + "|" + ytFailed + "|" + ytTotal; }
         @JavascriptInterface public String ytDownloadProgress() {
             StringBuilder parallel = new StringBuilder();
-            for (int slot = 0; slot < PARALLEL_DOWNLOADS; slot++) {
+            for (int slot = 0; slot < MAX_PARALLEL; slot++) {
                 File f = ytSlots.get(slot);
                 if (f == null) continue;
                 String line = describeStatus(f);
