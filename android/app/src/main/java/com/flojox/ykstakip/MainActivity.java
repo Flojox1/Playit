@@ -191,12 +191,11 @@ public class MainActivity extends Activity {
                 status = 206; reason = "Partial Content";
             }
             FileInputStream input = new FileInputStream(file);
-            long skipped = 0;
-            while (skipped < start) { long n = input.skip(start - skipped); if (n <= 0) break; skipped += n; }
-            long count = end - start + 1;
+            // WebView, Range başlığına göre akışı kendisi ileri sarar. Burada ayrıca atlarsak
+            // iki kez atlanır (video donar / başa döner). Bu yüzden dosya baştan verilir.
+            long count = end + 1;
             Map<String, String> headers = new HashMap<>();
             headers.put("Accept-Ranges", "bytes");
-            headers.put("Content-Length", String.valueOf(count));
             headers.put("Cache-Control", "no-store");
             headers.put("Access-Control-Allow-Origin", "*");
             if (status == 206) headers.put("Content-Range", "bytes " + start + "-" + end + "/" + length);
@@ -206,6 +205,8 @@ public class MainActivity extends Activity {
                     name.endsWith(".mp3") ? "audio/mpeg" : name.endsWith(".mkv") ? "video/x-matroska" : "application/octet-stream";
             return new WebResourceResponse(mime, null, status, reason, headers, new FilterInputStream(input) {
                 private long remaining = count;
+                @Override public int available() throws IOException { return (int)Math.min(super.available(), remaining); }
+                @Override public long skip(long n) throws IOException { long s = super.skip(Math.min(n, remaining)); remaining -= s; return s; }
                 @Override public int read() throws IOException { if (remaining <= 0) return -1; int value = super.read(); if (value != -1) remaining--; return value; }
                 @Override public int read(byte[] buffer, int offset, int size) throws IOException {
                     if (remaining <= 0) return -1;
