@@ -38,6 +38,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -59,7 +63,8 @@ public class MainActivity extends Activity {
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
     private volatile int ytDone = 0, ytFailed = 0, ytTotal = 0;
-    private volatile File ytActiveStatusFile = null;
+    private static final int PARALLEL_DOWNLOADS = 3;
+    private final AtomicReferenceArray<File> ytSlots = new AtomicReferenceArray<>(PARALLEL_DOWNLOADS);
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
     static void deliver() {
@@ -306,7 +311,7 @@ public class MainActivity extends Activity {
         return target;
     }
 
-    private File archiveDownloadedVideo(File source, String folder) throws IOException {
+    private synchronized File archiveDownloadedVideo(File source, String folder) throws IOException {
         if (source == null || !source.isFile()) throw new IOException("İndirilen video bulunamadı.");
         File dir = new File(videoArchiveRoot(), cleanFolder(folder));
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("Arşiv klasörü oluşturulamadı.");
@@ -408,60 +413,88 @@ private class Bridge {
             ytDone = 0; ytFailed = 0; ytTotal = 0;
             DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
-                File output=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if(output==null) output=getFilesDir();
-                java.util.ArrayList<String> failed = new java.util.ArrayList<>();
-                int success = 0;
+                File base=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                final File output = base==null ? getFilesDir() : base;
+                // Sıra numarası -> hata satırı; işçiler hangi sırayla biterse bitsin liste sıralı kalır.
+                final java.util.Map<Integer,String> failed = java.util.Collections.synchronizedMap(new java.util.TreeMap<>());
+                final AtomicBoolean blocked = new AtomicBoolean(false);
                 try {
                     if(!Python.isStarted()) Python.start(new AndroidPlatform(MainActivity.this));
-                    org.json.JSONArray entries=new org.json.JSONObject(data).getJSONArray("entries");
+                    final org.json.JSONArray entries=new org.json.JSONObject(data).getJSONArray("entries");
                     int first=Math.max(0,Math.min(startIndex,entries.length()-1));
                     ytTotal=entries.length()-first;
-                    for(int i=first;i<entries.length();i++){
-                        org.json.JSONObject entry=entries.getJSONObject(i);
-                        String title=entry.optString("title","Video");
-                        ytMessage="Playlist: "+(i+1)+"/"+entries.length()+" · "+title;
-                        // YouTube'u peş peşe isteklerle zorlamamak için videolar arasında kısa ara.
-                        if (i > first) Thread.sleep(10000);
-                        File itemOutput = new File(output, ".playlist_" + i + "_" + System.currentTimeMillis());
-                        try {
-                            if (!itemOutput.mkdirs() && !itemOutput.isDirectory()) throw new IOException("Geçici indirme klasörü oluşturulamadı.");
-                            // Playlist videosunun gerçek yt-dlp durum dosyasını arayüze bağla.
-                            ytActiveStatusFile = new File(itemOutput, ".yt_download_status");
-                            ytMessage = "Playlist: " + (i+1) + "/" + entries.length() + " · " + title + " hazırlanıyor…";
-                            String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),itemOutput.getAbsolutePath(),quality,format).toString();
-                            File downloaded=finishYtJob(new org.json.JSONObject(raw),itemOutput,folder);
-                            success++;
-                            ytDone=success;
-                            ytMessage="Arşive eklendi: "+downloaded.getName();
-                        } catch(Throwable itemError) {
-                            ytFailed++;
-                            failed.add((i+1)+". "+title+" — "+(itemError.getMessage()==null?"indirme hatası":itemError.getMessage()));
-                            // Bot engeli varsa kalan videolar da düşer; listeyi burada durdur.
-                            if (itemError.getMessage()!=null && itemError.getMessage().contains("bot kontrolü")) {
-                                failed.add("Liste durduruldu. Sonra " + (i+1) + ". videodan devam et.");
-                                break;
-                            }
-                        } finally {
-                            ytActiveStatusFile = null;
-                            File[] leftovers=itemOutput.listFiles();
-                            if(leftovers!=null) for(File leftover:leftovers) leftover.delete();
-                            itemOutput.delete();
-                        }
+                    final AtomicInteger next = new AtomicInteger(first);
+                    ExecutorService pool = Executors.newFixedThreadPool(PARALLEL_DOWNLOADS);
+                    for(int w=0;w<PARALLEL_DOWNLOADS;w++){
+                        final int slot=w;
+                        pool.execute(() -> downloadWorker(slot, entries, next, blocked, failed, output, quality, format, folder));
                     }
+                    pool.shutdown();
+                    pool.awaitTermination(7, TimeUnit.DAYS);
                     if(failed.isEmpty()) {
-                        ytMessage="Playlist tamamlandı. "+success+" video "+cleanFolder(folder)+" klasörüne eklendi.";
-                        ytPlaylistState="complete"; ytState="complete";
+                        ytMessage="Playlist tamamlandı. "+ytDone+" video "+cleanFolder(folder)+" klasörüne eklendi.";
                     } else {
-                        StringBuilder summary=new StringBuilder("Playlist bitti: ").append(success).append(" başarılı, ").append(failed.size()).append(" başarısız. ");
-                        for(int k=0;k<Math.min(failed.size(),5);k++) summary.append("\\n").append(failed.get(k));
+                        StringBuilder summary=new StringBuilder("Playlist bitti: ").append(ytDone).append(" başarılı, ").append(failed.size()).append(" başarısız. ");
+                        if(blocked.get()) summary.append("\\nBot engeli yüzünden liste durduruldu. Birkaç saat sonra aynı videodan başlat; inmiş olanlar atlanır.");
+                        int shown=0;
+                        for(String line:new java.util.ArrayList<>(failed.values())) { if(shown++==5) break; summary.append("\\n").append(line); }
                         if(failed.size()>5) summary.append("\\n+").append(failed.size()-5).append(" video daha başarısız.");
-                        ytMessage=summary.toString(); ytPlaylistState="complete"; ytState="complete";
+                        ytMessage=summary.toString();
                     }
+                    ytPlaylistState="complete"; ytState="complete";
                 } catch(Throwable e){String m=e.getMessage();ytMessage="Playlist indirme hatası: "+(m==null?e.getClass().getSimpleName():m);ytPlaylistState="error";ytState="error";}
                 finally { DownloadService.end(); }
             });
             return true;
         }
+
+        /** Ortak sıradan video alıp indirir; sıra bitince veya bot engeli gelince durur. */
+        private void downloadWorker(int slot, org.json.JSONArray entries, AtomicInteger next, AtomicBoolean blocked,
+                java.util.Map<Integer,String> failed, File output, String quality, String format, String folder) {
+            SharedPreferences saved = getSharedPreferences("indirilen", MODE_PRIVATE);
+            boolean downloadedBefore = false;
+            try {
+                // İstekler aynı anda başlamasın.
+                Thread.sleep(slot * 3000L);
+                int i;
+                while (!blocked.get() && (i = next.getAndIncrement()) < entries.length()) {
+                    org.json.JSONObject entry=entries.getJSONObject(i);
+                    String title=entry.optString("title","Video");
+                    String key=cleanFolder(folder)+"|"+format+"|"+entry.optString("id",entry.getString("url"));
+                    String old=saved.getString(key,null);
+                    if (old!=null && new File(old).isFile()) { countResult(true); continue; }
+                    if (downloadedBefore) Thread.sleep(10000);
+                    if (blocked.get()) break;
+                    downloadedBefore = true;
+                    File itemOutput = new File(output, ".playlist_" + i + "_" + System.currentTimeMillis());
+                    try {
+                        if (!itemOutput.mkdirs() && !itemOutput.isDirectory()) throw new IOException("Geçici indirme klasörü oluşturulamadı.");
+                        ytSlots.set(slot, new File(itemOutput, ".yt_download_status"));
+                        String raw=Python.getInstance().getModule("yt_downloader").callAttr("download",entry.getString("url"),itemOutput.getAbsolutePath(),quality,format).toString();
+                        File downloaded=finishYtJob(new org.json.JSONObject(raw),itemOutput,folder);
+                        saved.edit().putString(key, downloaded.getAbsolutePath()).apply();
+                        countResult(true);
+                    } catch(Throwable itemError) {
+                        String m=itemError.getMessage()==null?"indirme hatası":itemError.getMessage();
+                        if (m.contains("bot kontrolü")) blocked.set(true);
+                        failed.put(i, (i+1)+". "+title+" — "+m);
+                        countResult(false);
+                    } finally {
+                        ytSlots.set(slot, null);
+                        File[] leftovers=itemOutput.listFiles();
+                        if(leftovers!=null) for(File leftover:leftovers) leftover.delete();
+                        itemOutput.delete();
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (org.json.JSONException e) {
+                failed.put(-1, "Playlist listesi okunamadı: " + e.getMessage());
+            }
+        }
+
+        private synchronized void countResult(boolean ok) { if (ok) ytDone++; else ytFailed++; }
+
                 @JavascriptInterface public boolean createVideoFolder(String folder) {
             File dir = new File(videoArchiveRoot(), cleanFolder(folder));
             return dir.isDirectory() || dir.mkdirs();
@@ -544,14 +577,23 @@ private class Bridge {
         @JavascriptInterface public String ytDownloadMessage() { return ytMessage; }
         @JavascriptInterface public String ytDownloadCounts() { return ytDone + "|" + ytFailed + "|" + ytTotal; }
         @JavascriptInterface public String ytDownloadProgress() {
+            StringBuilder parallel = new StringBuilder();
+            for (int slot = 0; slot < PARALLEL_DOWNLOADS; slot++) {
+                File f = ytSlots.get(slot);
+                if (f == null) continue;
+                String line = describeStatus(f);
+                parallel.append('\n').append(slot + 1).append(". indirme: ").append(line == null ? "hazırlanıyor…" : line);
+            }
+            if (parallel.length() > 0) return parallel.toString();
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = getFilesDir();
+            String line = ytState.equals("running") && ytTotal == 1 ? describeStatus(new File(dir, ".yt_download_status")) : null;
+            return line == null ? ytMessage : line;
+        }
+
+        private String describeStatus(File f) {
             try {
-                File f = ytActiveStatusFile;
-                if (f == null) {
-                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                    if (dir == null) dir = getFilesDir();
-                    f = new File(dir, ".yt_download_status");
-                }
-                if (!f.isFile()) return ytMessage;
+                if (!f.isFile()) return null;
                 byte[] data = new byte[(int)Math.min(f.length(), 512)];
                 try (FileInputStream in = new FileInputStream(f)) { in.read(data); }
                 String[] parts = new String(data, java.nio.charset.StandardCharsets.UTF_8).trim().split("\\|");
@@ -559,11 +601,11 @@ private class Bridge {
                     double speed = parts.length >= 3 ? Double.parseDouble(parts[2]) : 0;
                     return "Telefona indiriliyor… %" + parts[1] + (speed > 0 ? String.format(java.util.Locale.US, " · %.1f MB/sn", speed / 1048576) : "");
                 }
-                if (parts.length >= 1 && "PROCESSING".equals(parts[0])) return "Dosya hazırlanıyor…";
-                if (parts.length >= 1 && "CONNECTING".equals(parts[0])) return "YouTube'a bağlanılıyor…";
+                if ("PROCESSING".equals(parts[0])) return "Dosya hazırlanıyor…";
+                if ("CONNECTING".equals(parts[0])) return "YouTube'a bağlanılıyor…";
                 if (parts.length >= 2 && "RETRY".equals(parts[0])) return "Bağlantı sorunu, yeniden denenecek (" + parts[1] + "/3)…";
-                return ytMessage;
-            } catch (Exception ignored) { return ytMessage; }
+                return null;
+            } catch (Exception ignored) { return null; }
         }
         @JavascriptInterface public String ytDlpStatus() {
             try {
