@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
     private volatile int ytDone = 0, ytFailed = 0, ytTotal = 0;
-    private static final int MAX_PARALLEL = 5;
+    private static final int MAX_PARALLEL = 10;
     private final AtomicReferenceArray<File> ytSlots = new AtomicReferenceArray<>(MAX_PARALLEL);
 
     /** Bildirimdeki düğmelerin sonucunu sayfaya işletir. */
