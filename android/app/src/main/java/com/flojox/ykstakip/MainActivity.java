@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private final ExecutorService ytExecutor = Executors.newSingleThreadExecutor();
     private volatile String ytState = "idle";
     private volatile String ytMessage = "";
+    private volatile boolean ytStop = false;
     private volatile int ytDone = 0, ytFailed = 0, ytTotal = 0;
     private static final int MAX_PARALLEL = 10;
     private final AtomicReferenceArray<File> ytSlots = new AtomicReferenceArray<>(MAX_PARALLEL);
@@ -352,6 +353,7 @@ private class Bridge {
                     // Önce yeniden kodlamadan birleştir (saniyeler sürer).
                     runFfmpeg(inputs + "-c copy -movflags +faststart " + ffQuote(downloaded.getAbsolutePath()), downloaded);
                 } catch (Exception copyError) {
+                if (ytStop) throw new IOException("İndirme durduruldu.");
                 downloaded.delete();
                 try {
                     String cmd = inputs + "-c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart " + ffQuote(downloaded.getAbsolutePath());
@@ -375,7 +377,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtDownload(String url, String quality, String format, String folder) {
             if (ytState.equals("running")) return false;
             ytState = "running"; ytMessage = "Telefonda indirme başlatılıyor…";
-            ytDone = 0; ytFailed = 0; ytTotal = 1;
+            ytDone = 0; ytFailed = 0; ytTotal = 1; resetStop();
             DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File output = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if (output == null) output = getFilesDir();
@@ -410,7 +412,7 @@ private class Bridge {
         @JavascriptInterface public boolean startYtPlaylist(String quality,String format,int startIndex,String folder,int parallel) {
             if (!ytPlaylistState.equals("ready") || ytState.equals("running")) return false;
             final String data=ytPlaylistJson; ytState="running"; ytPlaylistState="downloading"; ytMessage="Playlist indiriliyor…";
-            ytDone = 0; ytFailed = 0; ytTotal = 0;
+            ytDone = 0; ytFailed = 0; ytTotal = 0; resetStop();
             DownloadService.begin(MainActivity.this);
             ytExecutor.execute(() -> {
                 File base=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
@@ -432,7 +434,9 @@ private class Bridge {
                     }
                     pool.shutdown();
                     pool.awaitTermination(7, TimeUnit.DAYS);
-                    if(failed.isEmpty()) {
+                    if(ytStop) {
+                        ytMessage="İndirme durduruldu. "+ytDone+" video hazır. Yeniden başlatırsan inmiş olanlar atlanır.";
+                    } else if(failed.isEmpty()) {
                         ytMessage="Playlist tamamlandı. "+ytDone+" video "+cleanFolder(folder)+" klasörüne eklendi.";
                     } else {
                         StringBuilder summary=new StringBuilder("Playlist bitti: ").append(ytDone).append(" başarılı, ").append(failed.size()).append(" başarısız. ");
@@ -449,6 +453,19 @@ private class Bridge {
             return true;
         }
 
+        @JavascriptInterface public void stopYtDownload() {
+            if (!ytState.equals("running")) return;
+            ytStop = true;
+            ytMessage = "Durduruluyor…";
+            if (Python.isStarted()) Python.getInstance().getModule("yt_downloader").callAttr("cancel");
+            FFmpegKit.cancel();
+        }
+
+        private void resetStop() {
+            ytStop = false;
+            if (Python.isStarted()) Python.getInstance().getModule("yt_downloader").callAttr("reset_cancel");
+        }
+
         /** Ortak sıradan video alıp indirir; sıra bitince veya bot engeli gelince durur. */
         private void downloadWorker(int slot, org.json.JSONArray entries, AtomicInteger next, AtomicBoolean blocked,
                 java.util.Map<Integer,String> failed, File output, String quality, String format, String folder) {
@@ -458,14 +475,14 @@ private class Bridge {
                 // İstekler aynı anda başlamasın.
                 Thread.sleep(slot * 3000L);
                 int i;
-                while (!blocked.get() && (i = next.getAndIncrement()) < entries.length()) {
+                while (!ytStop && !blocked.get() && (i = next.getAndIncrement()) < entries.length()) {
                     org.json.JSONObject entry=entries.getJSONObject(i);
                     String title=entry.optString("title","Video");
                     String key=cleanFolder(folder)+"|"+format+"|"+entry.optString("id",entry.getString("url"));
                     String old=saved.getString(key,null);
                     if (old!=null && new File(old).isFile()) { countResult(true); continue; }
                     if (downloadedBefore) Thread.sleep(10000);
-                    if (blocked.get()) break;
+                    if (ytStop || blocked.get()) break;
                     downloadedBefore = true;
                     File itemOutput = new File(output, ".playlist_" + i + "_" + System.currentTimeMillis());
                     try {
@@ -477,6 +494,8 @@ private class Bridge {
                         countResult(true);
                     } catch(Throwable itemError) {
                         String m=itemError.getMessage()==null?"indirme hatası":itemError.getMessage();
+                        // Kullanıcının durdurduğu video başarısız sayılmaz.
+                        if (ytStop) break;
                         if (m.contains("bot kontrolü")) blocked.set(true);
                         failed.put(i, (i+1)+". "+title+" — "+m);
                         countResult(false);

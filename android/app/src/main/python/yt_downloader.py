@@ -3,6 +3,7 @@ import glob
 import json
 import os
 import re
+import threading
 import time
 import yt_dlp
 
@@ -28,10 +29,31 @@ class BotBlocked(BaseException):
     """BaseException: alttaki yedek denemelerin 'except Exception' blokları yakalamasın."""
 
 
+_cancelled = threading.Event()
+
+
+class Cancelled(BaseException):
+    """Yedek denemeler yakalamasın diye BaseException."""
+
+
+def cancel():
+    _cancelled.set()
+
+
+def reset_cancel():
+    _cancelled.clear()
+
+
+def _check_cancel():
+    if _cancelled.is_set():
+        raise Cancelled()
+
+
 def _download_one(url, output_dir, template, fmt, hook):
     """Ağ kısa süreli koparsa bekleyip yeniden dener; diğer hataları hemen iletir."""
     status_path = os.path.join(output_dir, ".yt_download_status")
     for attempt, delay in enumerate((5, 15, 30, None), 1):
+        _check_cancel()
         _write_status(status_path, "CONNECTING|0|0")
         try:
             return _download_once(url, output_dir, template, fmt, hook)
@@ -41,7 +63,7 @@ def _download_one(url, output_dir, template, fmt, hook):
             if delay is None or not any(text in str(error) for text in _NETWORK_ERRORS):
                 raise
             _write_status(status_path, "RETRY|%d|0" % attempt)
-            time.sleep(min(delay, 3) if "HTTP Error 403" in str(error) else delay)
+            _cancelled.wait(min(delay, 3) if "HTTP Error 403" in str(error) else delay)
 
 
 def _download_once(url, output_dir, template, fmt, hook):
@@ -86,6 +108,7 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
         height = 4320
 
     def hook(data):
+        _check_cancel()
         state = data.get("status", "")
         if state == "downloading":
             total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
@@ -163,6 +186,9 @@ def download(url, output_dir, quality="720p", output_format="mp4"):
                 raise RuntimeError("YouTube kullanılabilir bir akış vermedi. " + " | ".join(attempts))
         _write_status(status_path, "COMPLETE|100|0")
         return json.dumps(result, ensure_ascii=False)
+    except Cancelled:
+        _write_status(status_path, "ERROR|0|0")
+        raise RuntimeError("İndirme durduruldu.")
     except BotBlocked as blocked:
         _write_status(status_path, "ERROR|0|0")
         raise RuntimeError(str(blocked))
