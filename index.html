@@ -291,23 +291,23 @@ async function downloadVideo(){
 }
 async function importExamFile(file){
 try{
-const raw=await file.text();const start=raw.search(/<!doctype html|<html\\b/i);if(start<0)throw new Error('Dosyanın içinde HTML sınav sonucu bulunamadı.');
+const raw=await file.text();const start=raw.search(/<!doctype html|<html\b/i);if(start<0)throw new Error('Dosyanın içinde HTML sınav sonucu bulunamadı.');
 const tail=raw.slice(start),end=tail.toLowerCase().lastIndexOf('</html>');if(end<0)throw new Error('HTML sayfası tamamlanmamış.');const doc=new DOMParser().parseFromString(tail.slice(0,end+7),'text/html');
 const root=doc.querySelector('#kt_app_content_container')||doc.body;
-const titleNode=doc.querySelector('#ogrenci_sonuc_div');const title=(titleNode?.innerText||titleNode?.textContent||doc.title||'Okulizyon denemesi').replace(/\\s+/g,' ').trim();
-const kind=/\\bAYT\\b/i.test(title)?'AYT':/\\bTYT\\b/i.test(title)?'TYT':(/AYT/i.test(root.innerText||'')?'AYT':'TYT');
+const titleNode=doc.querySelector('#ogrenci_sonuc_div');const title=[...(titleNode?.querySelectorAll('a')||[])].map(x=>(x.textContent||'').replace(/\s+/g,' ').trim()).find(x=>/\b(?:TYT|AYT)\b/i.test(x))||(titleNode?.innerText||titleNode?.textContent||doc.title||'Okulizyon denemesi').replace(/\s+/g,' ').trim();
+const kind=/\bAYT\b/i.test(title)?'AYT':/\bTYT\b/i.test(title)?'TYT':(/AYT/i.test(root.innerText||'')?'AYT':'TYT');
 const tables=[...root.querySelectorAll('table')].filter(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>(x.textContent||'').trim().toLocaleLowerCase('tr'));return h.some(x=>x.includes('d.c.'))&&h.some(x=>x.includes('ö.c.'))});
 if(!tables.length)throw new Error('Soru cevap tablosu bulunamadı. Okulizyon sınav sonuç sayfasını tam olarak kaydettiğinden emin ol.');
 const subjects=[];const groups={};let totalCorrect=0,totalWrong=0,totalBlank=0;
 for(const table of tables){
-const row=table.closest('.row');const subject=(row?.previousElementSibling?.textContent||'').replace(/\\s+/g,' ').trim().replace(/\\s+Dersi$/i,'')||'Ders';
-const groupRow=row?.previousElementSibling?.previousElementSibling;const group=(groupRow?.textContent||'').replace(/\\s+/g,' ').trim();
+const row=table.closest('.row');const subject=(row?.previousElementSibling?.textContent||'').replace(/\s+/g,' ').trim().replace(/\s+Dersi$/i,'')||'Ders';
+const groupRow=row?.previousElementSibling?.previousElementSibling;const group=(groupRow?.textContent||'').replace(/\s+/g,' ').trim();
 if(/seçmeli/i.test(subject))continue;
 const questions=[];
 for(const tr of table.querySelectorAll('tbody tr')){
 const cells=[...tr.querySelectorAll('th,td')].map(x=>(x.textContent||'').trim());if(cells.length<5)continue;
 const no=parseInt(cells[0],10);if(!Number.isFinite(no))continue;
-const correct=(cells[2]||'').trim().toUpperCase(),answer=(cells[3]||'').trim().toUpperCase(),topic=(cells[4]||'').replace(/^\\[\\d+\\]\\s*/,'').trim();
+const correct=(cells[2]||'').trim().toUpperCase(),answer=(cells[3]||'').trim().toUpperCase(),topic=(cells[4]||'').replace(/^\[\d+\]\s*/,'').trim();
 const status=!answer||answer==='-'?'blank':answer===correct?'correct':'wrong';
 questions.push({no,correct,answer,status,topic});
 }
@@ -319,9 +319,9 @@ questions.forEach(q=>{groups[key].max++;if(q.status==='correct'){groups[key].c++
 }
 if(!subjects.length)throw new Error('Soru detayları okunamadı.');
 const examParts=Object.values(groups);const examKind=kind==='AYT'?'AYT':'TYT';
-const examName=title.replace(/\\s+/g,' ').trim()||file.name.replace(/\\.(mht|mhtml|html?)$/i,'');
+const examName=title.replace(/\s+/g,' ').trim()||file.name.replace(/\.(mht|mhtml|html?)$/i,'');
 const dateInput=prompt('Denemenin tarihini gir (YYYY-AA-GG). Boş bırakırsan bugün kullanılır:',today())||today();
-const date=/^\\d{4}-\\d{2}-\\d{2}$/.test(dateInput)?dateInput:today();
+const date=/^\d{4}-\d{2}-\d{2}$/.test(dateInput)?dateInput:today();
 S.exams.push({id:uid(),kind:examKind,name:examName,d:date,parts:examParts,analysis:{source:'Okulizyon',testName:examName,subjects,correct:totalCorrect,wrong:totalWrong,blank:totalBlank}});
 save();msg=examKind+' denemesi algılandı. '+examParts.reduce((s,p)=>s+p.c-p.w/4,0).toFixed(2)+' net ve '+subjects.length+' ders analiz edildi.';render();
 }catch(err){msg='Deneme aktarılamadı: '+(err.message||String(err));render()}
