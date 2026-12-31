@@ -133,9 +133,11 @@ public class MainActivity extends Activity {
                 uploadCallback = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("video/*");
+                // WebView'daki farklı dosya alanları (video, görsel, .mht/.html sonuç dosyası)
+                // aynı chooser üzerinden açılabilsin. Dosya türü HTML input tarafından filtrelenir.
+                pick.setType("*/*");
                 pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try { startActivityForResult(Intent.createChooser(pick, "Video seç"), VIDEO_PICK_REQUEST); return true; }
+                try { startActivityForResult(Intent.createChooser(pick, "Dosya seç"), VIDEO_PICK_REQUEST); return true; }
                 catch (RuntimeException ex) { uploadCallback = null; callback.onReceiveValue(null); return false; }
             }
 
